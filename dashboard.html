@@ -559,6 +559,20 @@
       </div>
     </div>
 
+    <!-- 학부모 세미나 -->
+    <div class="card" id="card-seminar" style="display:none;">
+      <div class="card-head">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="card-icon" style="background:#0A0A0A;"><i class="fa-solid fa-chalkboard-user"></i></span>
+          <span class="card-title">학부모 세미나</span>
+        </div>
+        <span class="card-tag">신청 · 내 신청 현황</span>
+      </div>
+      <div class="card-body" data-state="loading">
+        <div class="state-loading"><span class="spinner"></span> 불러오는 중...</div>
+      </div>
+    </div>
+
     <!-- 방학특강 -->
     <div class="card" id="card-speclec" style="display:none;">
       <div class="card-head">
@@ -1031,6 +1045,64 @@
     });
   }
 
+  // ---- 학부모 세미나 (재원생 신청: 우리 아이 학년에 맞는 세미나만 보임) ----
+  async function loadSeminars() {
+    const card = document.getElementById('card-seminar');
+    const { data, error } = await sb.rpc('rpc_get_seminars', { p_student_code: studentCode });
+    if (error || !data || data.length === 0) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const DOW = ['일','월','화','수','목','금','토'];
+    const when = (x) => { const [y, m, d] = String(x.session_date).slice(0, 10).split('-').map(Number); return `${m}/${d}(${DOW[new Date(y, m - 1, d).getDay()]}) ${x.start_time}`; };
+    const btnStyle = 'padding:8px 13px; border-radius:9px; border:1px solid #0A0A0A; background:#0A0A0A; color:#fff; font-weight:800; font-size:13px; cursor:pointer; font-family:inherit; white-space:nowrap;';
+    const lineStyle = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-top:1px solid var(--gray-200);';
+
+    setCardState('card-seminar', `<div style="display:flex; flex-direction:column; gap:12px;">${data.map((s) => {
+      const mine = s.my_application;
+      const mySess = mine && (s.sessions || []).find((x) => x.id === mine.session_id);
+      const myBox = mine ? `<div style="margin-top:10px; padding:10px 12px; background:#F2F2F2; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:13px; font-weight:800;">✅ 신청 완료${mySess ? ' · ' + esc(when(mySess)) : ''}</span>
+          <button type="button" class="sem-cancel" data-aid="${esc(mine.id)}" style="padding:6px 11px; border-radius:8px; border:1px solid var(--gray-200); background:#fff; font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit;">신청 취소</button></div>` : '';
+      const sess = mine ? '' : (s.sessions || []).map((x) => {
+        const left = x.capacity == null ? '정원 없음' : (x.state === 'full' ? '정원 마감' : `남은 자리 ${Math.max(0, x.capacity - x.confirmed)}자리`);
+        const act = s.is_closed ? '<span style="font-size:12px; color:var(--faint);">신청 마감</span>'
+          : x.state === 'full' ? '<span style="font-size:12px; color:var(--faint);">마감</span>'
+          : `<button type="button" class="sem-apply" data-xid="${esc(x.id)}" data-when="${esc(when(x))}" data-title="${esc(s.title)}" style="${btnStyle}">신청하기</button>`;
+        return `<div style="${lineStyle}"><div><div style="font-weight:800; font-size:13.5px;">${esc(when(x))}</div><div style="font-size:12px; color:var(--faint);">${esc(left)}</div></div>${act}</div>`;
+      }).join('');
+      return `<div style="border:1px solid var(--gray-200); border-radius:12px; padding:13px 14px;">
+        <div style="font-weight:800; font-size:14.5px;">${esc(s.title)}</div>
+        ${s.topic ? `<div style="margin-top:4px; font-size:13.5px; font-weight:700; line-height:1.5;">${esc(s.topic)}</div>` : ''}
+        ${s.content ? `<div style="margin-top:8px; font-size:12.5px; line-height:1.7; white-space:pre-line;">${esc(s.content)}</div>` : ''}
+        ${myBox}
+        ${sess ? `<div style="margin-top:10px;">${sess}</div>` : ''}</div>`;
+    }).join('')}<div style="font-size:11.5px; color:var(--faint); line-height:1.6;">신청 후 일시를 바꾸려면 "신청 취소" 후 다시 신청해 주세요.</div></div>`);
+
+    document.querySelectorAll('#card-seminar .sem-apply').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm(`${btn.dataset.title}\n${btn.dataset.when}\n\n신청하시겠어요?`)) return;
+        btn.disabled = true; btn.textContent = '신청 중...';
+        const res = await sb.rpc('rpc_apply_seminar', { p_student_code: studentCode, p_session_id: btn.dataset.xid });
+        if (res.error) {
+          const missing = res.error.code === 'PGRST202' || /Could not find the function/i.test(res.error.message || '');
+          alert(missing ? '아직 신청 기능이 준비 중이에요. 학원으로 문의해 주세요.' : '신청 실패: ' + res.error.message);
+        } else {
+          alert('신청이 완료되었어요!');
+        }
+        loadSeminars();
+      });
+    });
+    document.querySelectorAll('#card-seminar .sem-cancel').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('신청을 취소하시겠어요?')) return;
+        btn.disabled = true;
+        const res = await sb.rpc('rpc_cancel_seminar_application', { p_student_code: studentCode, p_application_id: btn.dataset.aid });
+        if (res.error) alert('취소 실패: ' + res.error.message);
+        loadSeminars();
+      });
+    });
+  }
+
   // ---- 공지사항 ----
   // target_grade에 따라 목록에 보여줄 때만 [학년] 머릿말을 자동으로 붙임 (title 원본엔 없음)
   function gradePrefixLabel(targetGrade) {
@@ -1462,6 +1534,7 @@
   loadNotices();
   loadExamApply();
   loadSpecialLectures();
+  loadSeminars();
   loadGrades();
   loadHomeworkVerifications();
   loadProgressAndFeedback();
