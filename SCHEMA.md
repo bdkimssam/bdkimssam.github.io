@@ -509,3 +509,19 @@ order by table_name;
 ## 학생별 월간 출결 (2026-11-26)
 - RPC `rpc_admin_student_month_attendance(p_password, p_student_code, p_month)` — 한 학생의 그 달 `attendance_checks`(등원·하원 시각)와 `attendance`(지각·조퇴·결석·보강, 메모, 보강일)를 jsonb(`checks`, `notes`)로 반환. 원장님 비밀번호만.
 - 화면: `admin/student-attendance.html`(원장님 전용, 관리자 홈 '교재 · 학생 관리' 섹션 카드). 학생·달 선택 → 달력형, 날짜별 등원/하원 시간·지각 등 태그·메모, 위에 월 요약.
+
+## 127~132 — 학부모 세미나 (2026-12-01)
+원장님 전용 `admin/seminars.html`(관리자 홈 "학부모 세미나"), 외부생 신청 `seminar-apply.html`, 재원생 신청은 `dashboard.html`의 "학부모 세미나" 카드.
+- `seminars`(id, title, topic, content, `target_grades` text[](지금 다니는 학년 기준, 비우면 전체), is_closed, archived) / `seminar_sessions`(seminar_id, session_date, start_time, `capacity` null=정원 없음) / `seminar_applications`(seminar_id, session_id, `applicant_type` member|outsider, student_code, `student_name`(외부생도 학생 이름), parent_name(미사용), `parent_phone`, `child_grade`, referrer(외부생 선택), status confirmed|cancelled, consented_at). RLS 켜짐/정책 없음, 세 표 모두 `log_row_change()` 이력.
+- 신청은 **바로 확정**(대기 없음). 정원은 일시마다 `confirmed`만 센다. 한 세미나에 한 사람은 일시 하나만(재원생 student_code, 외부생 parent_phone 부분 유니크). 지난 일시(한국시간)는 신청 불가.
+- 관리자 RPC(원장님 전용): `rpc_admin_list_seminars`, `rpc_admin_save_seminar(p_id null이면 등록, p_sessions jsonb)`(신청 기록 있는 일시는 삭제 불가, 정원을 신청 인원 밑으로 못 줄임), `rpc_admin_set_seminar_flag('closed'|'archived')`, `rpc_admin_list_seminar_applications`, `rpc_admin_set_seminar_application_status('confirmed'|'cancelled')`.
+- 공개 RPC: `rpc_public_list_seminars()`, `rpc_public_apply_seminar_outsider(p_session_id, p_student_name, p_parent_phone, p_child_grade, p_referrer, p_consent, 봇 방지 값들)`(특강 외부생 신청과 같은 봇 방지·동의), 재원생 `rpc_get_seminars(p_student_code)`, `rpc_apply_seminar`, `rpc_cancel_seminar_application`(본인 신청 취소, 지난 일시 불가).
+- 알림: 신청·재원생 취소 시 원장님 텔레그램. 신청 접수 알림톡은 기존 접수 양식(`solapi_send_apply`, "#{이름} 학생의 #{구분} 신청이 접수되었습니다 / 신청 내용: #{내용}")에 구분='학부모 세미나', 내용='제목 MM/DD HH:MM (확정)'으로 발송(트리거 `trg_alimtalk_seminar_apply`, 문자 대체발송 ON, 취소·복원은 미발송).
+
+## 133~135 — 관리자 비밀번호를 코드에서 DB로 (2026-12-01)
+- 이전에는 비밀번호가 `supabase-client.js`와 관리자 RPC 172개 본문에 그대로 적혀 있었음(저장소가 공개라 노출). 지금은 코드에 비밀번호가 **없음**.
+- `admin_credentials(role director|teacher, pw_hash(bcrypt), changed_at)` — RLS 켜짐/정책 없음. 확인 함수 `admin_is_director(p)`/`admin_is_teacher(p)`/`admin_is_staff(p)`(브라우저 실행 권한 없음). 관리자 RPC들은 `p_password`를 이 함수로 확인(기존 시그니처 그대로).
+- 서버 안에서 관리자 RPC를 부를 때는 `admin_internal_token()`(sl_secret 기반, 브라우저는 모름)을 비밀번호 자리에 넣음(`send_tuition_notice`).
+- 로그인: `rpc_admin_login(p_password, p_role 'director'|'teacher')` → boolean. 로그인하면 입력한 비밀번호를 `sessionStorage`에 저장해 이후 RPC의 `p_password`로 보냄(기존 방식 유지).
+- 변경: `admin/admin-password.html`(원장님 전용, 관리자 홈 "비밀번호 변경") → `rpc_admin_change_password(p_password, p_role, p_new)`(8자 이상, 원장·강사 서로 달라야 함, 예전 비밀번호 재사용 금지: `admin_pw_denylist`에 해시 보관), `rpc_admin_credentials_info`(마지막 변경 시각, 90일 넘으면 화면에서 안내). `changed_at`이 비어 있으면 아직 한 번도 안 바꾼 초기 비밀번호.
+- `admin_fn_backup` — 교체 전 함수 원본(예전 비밀번호 포함). 정상 확인 후 삭제할 것.
