@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학부모 세미나 | 관리자</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --black:#0A0A0A; --ink:#161616; --muted:#6B7280; --gray-50:#F5F6F8; --gray-200:#E4E7EC; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:'Pretendard','Noto Sans KR',sans-serif; background:var(--gray-50); color:var(--ink); }
+  header { background: var(--black); color:#fff; padding: 18px 20px; display:flex; align-items:center; justify-content:center; gap:14px; }
+  a.back { color: rgba(255,255,255,0.7); font-size:13px; text-decoration:none; }
+  .brand { font-weight:800; font-size:15px; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 19px; font-weight: 900; margin: 0 0 6px; }
+  .sub { font-size:12.5px; color:var(--muted); margin:0 0 16px; line-height:1.55; }
+  .bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .bar label { font-size:13px; color:var(--muted); font-weight:600; display:flex; align-items:center; gap:5px; cursor:pointer; }
+  button { font-family:inherit; }
+  .btn { appearance:none; border:1px solid var(--gray-200); background:#fff; border-radius:9px; padding:9px 14px; font-size:13px; font-weight:800; cursor:pointer; color:var(--ink); }
+  .btn.primary { background:var(--black); border-color:var(--black); color:#fff; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .card { background:#fff; border:1px solid var(--gray-200); border-radius:14px; padding:16px 18px; margin-bottom:12px; }
+  .card.archived { opacity:.6; }
+  .card .top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card .title { font-weight:900; font-size:16px; }
+  .card .topic { font-size:15px; font-weight:700; margin-top:6px; line-height:1.5; }
+  .badge { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:999px; background:#F3F4F6; color:var(--muted); }
+  .badge.open { background:var(--black); color:#fff; }
+  .badge.closed { background:#E5E7EB; color:#374151; }
+  .badge.mem { background:#EDEDED; color:#161616; } .badge.ext { background:#F6F1E4; color:#6B5A1E; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+  .chip { font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:#F0F0F0; color:#333; }
+  .content { margin-top:8px; font-size:12.5px; background:var(--gray-50); border-radius:8px; padding:8px 10px; color:#374151; white-space:pre-wrap; line-height:1.6; }
+  .sess { margin-top:10px; border-top:1px solid var(--gray-200); }
+  .sess .s { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--gray-200); font-size:13.5px; }
+  .sess .s b { font-weight:900; }
+  .sess .s .n { color:var(--muted); font-size:12.5px; font-weight:700; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .mini { appearance:none; border:1px solid var(--gray-200); background:#fff; border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:800; cursor:pointer; color:var(--ink); font-family:inherit; }
+  .mini.warn { background:#FEE2E2; border-color:#FCA5A5; color:#B91C1C; }
+  .loading { color:var(--muted); font-size:13px; padding:24px 6px; text-align:center; }
+  .overlay { position:fixed; inset:0; background:rgba(10,10,10,0.5); display:none; align-items:flex-start; justify-content:center; z-index:50; padding:12px; overflow:auto; }
+  .box { background:#fff; border-radius:16px; width:100%; max-width:600px; margin:auto; }
+  .box .head { display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid var(--gray-200); font-weight:800; font-size:15px; }
+  .box .head button { border:none; background:none; font-size:22px; cursor:pointer; color:var(--muted); }
+  .box .body { padding:14px 18px 18px; }
+  .field { margin-bottom:12px; }
+  .field > label { display:block; font-size:12px; font-weight:800; color:var(--muted); margin-bottom:5px; }
+  .field input[type="text"], .field input[type="number"], .field input[type="date"], .field input[type="time"], .field textarea {
+    width:100%; font-size:15px; padding:10px 11px; border-radius:9px; border:1px solid var(--gray-200); font-family:inherit; background:#fff; }
+  .field textarea { min-height:110px; resize:vertical; line-height:1.6; }
+  .grade-grid { display:flex; flex-wrap:wrap; gap:6px; }
+  .grade-grid label { display:flex; align-items:center; gap:4px; font-size:13px; font-weight:700; padding:6px 11px; border:1px solid var(--gray-200); border-radius:999px; cursor:pointer; color:var(--ink); }
+  .grade-grid label:has(input:checked) { background:var(--black); border-color:var(--black); color:#fff; }
+  .hint { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .err { color:#B91C1C; font-size:12.5px; font-weight:700; margin:8px 0 0; min-height:16px; }
+  .srow { display:grid; grid-template-columns:1.3fr 1fr .8fr auto; gap:6px; align-items:center; margin-bottom:8px; }
+  .srow .x { border:1px solid var(--gray-200); background:#fff; border-radius:8px; width:36px; height:38px; cursor:pointer; color:var(--muted); font-size:16px; }
+  @media (max-width:520px) { .srow { grid-template-columns:1fr 1fr; } .srow .x { width:100%; } }
+  .asec { font-size:13px; font-weight:900; margin:16px 0 8px; } .asec small { color:var(--muted); font-weight:700; margin-left:4px; }
+  .arow { border:1px solid var(--gray-200); border-radius:11px; padding:10px 12px; margin-bottom:7px; }
+  .arow .l1 { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:14px; }
+  .arow .l1 .nm { font-weight:900; }
+  .arow .l2 { margin-top:4px; font-size:12.5px; color:#374151; line-height:1.6; }
+  .arow .acts { margin-top:8px; }
+  .empty { font-size:12.5px; color:var(--muted); padding:6px 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html"><i class="fa-solid fa-arrow-left"></i> 관리자 홈</a>
+  <span class="brand">학부모 세미나</span>
+</header>
+
+<main>
+  <h1>학부모 세미나</h1>
+  <p class="sub">세미나를 등록하고, 한 세미나에 날짜·시간을 여러 개 넣을 수 있어요. 정원을 비워 두면 정원 없이 받아요. 지난 세미나는 삭제하지 않고 "보관"해 두면 기록이 남아요.</p>
+
+  <div class="bar">
+    <button class="btn primary" id="btn-new"><i class="fa-solid fa-plus"></i> 세미나 등록</button>
+    <label><input type="checkbox" id="show-archived"> 보관한 세미나도 보기</label>
+  </div>
+
+  <div id="list"><div class="loading">불러오는 중…</div></div>
+</main>
+
+<!-- 등록·수정 -->
+<div class="overlay" id="ov-edit">
+  <div class="box">
+    <div class="head"><span id="edit-title">세미나 등록</span><button type="button" id="edit-x">&times;</button></div>
+    <div class="body">
+      <div class="field"><label>제목</label><input type="text" id="f-title" maxlength="80" placeholder="예: 2027 학부모세미나"></div>
+      <div class="field"><label>주제</label><input type="text" id="f-topic" maxlength="120" placeholder="예: 달라지는 수학, 중등수학 무엇이 다른가"></div>
+      <div class="field"><label>내용</label><textarea id="f-content" placeholder="세미나에서 다룰 내용을 적어 주세요."></textarea></div>
+      <div class="field">
+        <label>신청 가능 학년</label>
+        <div class="grade-grid" id="f-grades"></div>
+        <div class="hint">아무것도 선택하지 않으면 모든 학년이 신청할 수 있어요.</div>
+      </div>
+      <div class="field">
+        <label>일시 (여러 개 가능)</label>
+        <div id="f-sessions"></div>
+        <button type="button" class="mini" id="btn-add-sess"><i class="fa-solid fa-plus"></i> 일시 추가</button>
+        <div class="hint">정원을 비워 두면 정원 없이 받아요. 신청자가 있는 일시는 지울 수 없어요.</div>
+      </div>
+      <p class="err" id="edit-err"></p>
+      <button type="button" class="btn primary" id="btn-save" style="width:100%;">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 신청자 -->
+<div class="overlay" id="ov-apps">
+  <div class="box">
+    <div class="head"><span id="apps-title">신청자</span><button type="button" id="apps-x">&times;</button></div>
+    <div class="body" id="apps-body"></div>
+  </div>
+</div>
+
+<script src="../assets/js/supabase-client.js?v=20261009b"></script>
+<script>
+  requireDirector();
+
+  const GRADES = ['초1','초2','초3','초4','초5','초6','중1','중2','중3','고1','고2','고3'];
+  const DOW = ['일','월','화','수','목','금','토'];
+  let seminars = [];
+  let editingId = null;
+  let appSeminarId = null;
+
+  const $ = (id) => document.getElementById(id);
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function isMissingFn(error) {
+    return error && (error.code === 'PGRST202' || /Could not find the function/i.test(error.message || ''));
+  }
+  function seoulToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); }
+  function d10(v) { return v ? String(v).slice(0, 10) : ''; }
+  function fmtDate(v) {
+    const s = d10(v); if (!s) return '';
+    const [y, m, d] = s.split('-').map(Number);
+    return `${m}/${d}(${DOW[new Date(y, m - 1, d).getDay()]})`;
+  }
+  function fmtPhone(p) {
+    const d = String(p || '').replace(/\D/g, '');
+    if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+    if (d.length === 10) return d.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+    return p || '';
+  }
+
+  function statusOf(s) {
+    if (s.is_closed) return { label: '마감 처리됨', cls: 'closed' };
+    const today = seoulToday();
+    const sess = s.sessions || [];
+    if (sess.length && sess.every((x) => d10(x.session_date) < today)) return { label: '종료', cls: '' };
+    return { label: '신청 중', cls: 'open' };
+  }
+
+  // ---- 목록 ----
+  async function load() {
+    const list = $('list');
+    const { data, error } = await sb.rpc('rpc_admin_list_seminars', {
+      p_password: getAdminPassword(), p_include_archived: $('show-archived').checked,
+    });
+    if (error) {
+      list.innerHTML = `<div class="loading">${isMissingFn(error) ? '세미나 기능 SQL(127)이 아직 실행되지 않았어요.' : esc('불러오지 못했어요: ' + error.message)}</div>`;
+      return;
+    }
+    seminars = data || [];
+    if (!seminars.length) { list.innerHTML = '<div class="loading">등록된 세미나가 없어요. "세미나 등록"을 눌러 만들어 보세요.</div>'; return; }
+    list.innerHTML = seminars.map(renderCard).join('');
+  }
+
+  function renderCard(s) {
+    const st = statusOf(s);
+    const grades = (s.target_grades || []);
+    const sess = (s.sessions || []).map((x) => {
+      const cap = x.capacity == null ? '정원 없음' : `${x.confirmed}/${x.capacity}명`;
+      const full = x.capacity != null && x.confirmed >= x.capacity;
+      return `<div class="s"><span><b>${esc(fmtDate(x.session_date))}</b> ${esc(x.start_time)}</span><span class="n">신청 ${x.capacity == null ? x.confirmed + '명 · ' : ''}${esc(x.capacity == null ? cap : cap)}${full ? ' · 마감' : ''}</span></div>`;
+    }).join('');
+    return `<div class="card ${s.archived ? 'archived' : ''}" data-id="${esc(s.id)}">
+      <div class="top"><span class="title">${esc(s.title)}</span>
+        <span class="badge ${st.cls}">${esc(st.label)}</span>${s.archived ? '<span class="badge">보관됨</span>' : ''}</div>
+      ${s.topic ? `<div class="topic">${esc(s.topic)}</div>` : ''}
+      <div class="chips">${grades.length ? grades.map((g) => `<span class="chip">${esc(g)}</span>`).join('') : '<span class="chip">전체 학년</span>'}</div>
+      ${s.content ? `<div class="content">${esc(s.content)}</div>` : ''}
+      <div class="sess">${sess}</div>
+      <div class="actions">
+        <button class="mini" data-act="apps">신청자 보기</button>
+        <button class="mini" data-act="edit">수정</button>
+        <button class="mini" data-act="closed" data-val="${s.is_closed ? '0' : '1'}">${s.is_closed ? '마감 해제' : '마감하기'}</button>
+        <button class="mini" data-act="archived" data-val="${s.archived ? '0' : '1'}">${s.archived ? '보관 해제' : '보관'}</button>
+      </div>
+    </div>`;
+  }
+
+  $('list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const id = btn.closest('.card').dataset.id;
+    const act = btn.dataset.act;
+    if (act === 'edit') return openEdit(id);
+    if (act === 'apps') return openApps(id);
+    btn.disabled = true;
+    const { error } = await sb.rpc('rpc_admin_set_seminar_flag', {
+      p_password: getAdminPassword(), p_id: id, p_flag: act, p_value: btn.dataset.val === '1',
+    });
+    if (error) { alert('처리하지 못했어요: ' + error.message); btn.disabled = false; return; }
+    load();
+  });
+  $('show-archived').addEventListener('change', load);
+
+  // ---- 등록·수정 ----
+  $('f-grades').innerHTML = GRADES.map((g) => `<label><input type="checkbox" value="${g}">${g}</label>`).join('');
+
+  function addSessRow(x) {
+    x = x || {};
+    const row = document.createElement('div');
+    row.className = 'srow';
+    row.dataset.id = x.id || '';
+    row.innerHTML = `<input type="date" class="s-date" value="${esc(d10(x.session_date))}">
+      <input type="time" class="s-time" value="${esc(x.start_time || '')}">
+      <input type="number" class="s-cap" min="1" placeholder="정원" value="${x.capacity == null ? '' : esc(x.capacity)}">
+      <button type="button" class="x" title="이 일시 지우기">&times;</button>`;
+    row.querySelector('.x').addEventListener('click', () => row.remove());
+    $('f-sessions').appendChild(row);
+  }
+  $('btn-add-sess').addEventListener('click', () => addSessRow());
+
+  function openEdit(id) {
+    editingId = id || null;
+    const s = id ? seminars.find((x) => x.id === id) : null;
+    $('edit-title').textContent = s ? '세미나 수정' : '세미나 등록';
+    $('f-title').value = s ? s.title : '';
+    $('f-topic').value = s ? s.topic : '';
+    $('f-content').value = s ? s.content : '';
+    const tg = s ? (s.target_grades || []) : [];
+    $('f-grades').querySelectorAll('input').forEach((i) => { i.checked = tg.includes(i.value); });
+    $('f-sessions').innerHTML = '';
+    if (s && (s.sessions || []).length) s.sessions.forEach(addSessRow); else addSessRow();
+    $('edit-err').textContent = '';
+    $('ov-edit').style.display = 'flex';
+  }
+  $('btn-new').addEventListener('click', () => openEdit(null));
+  $('edit-x').addEventListener('click', () => { $('ov-edit').style.display = 'none'; });
+
+  $('btn-save').addEventListener('click', async () => {
+    const err = $('edit-err'); err.textContent = '';
+    const title = $('f-title').value.trim();
+    if (!title) { err.textContent = '제목을 입력해 주세요.'; return; }
+    const sessions = [...$('f-sessions').querySelectorAll('.srow')].map((r) => ({
+      id: r.dataset.id || null,
+      session_date: r.querySelector('.s-date').value,
+      start_time: r.querySelector('.s-time').value,
+      capacity: r.querySelector('.s-cap').value,
+    }));
+    if (!sessions.length) { err.textContent = '일시를 하나 이상 넣어 주세요.'; return; }
+    if (sessions.some((x) => !x.session_date || !x.start_time)) { err.textContent = '일시마다 날짜와 시작 시간을 입력해 주세요.'; return; }
+    const grades = [...$('f-grades').querySelectorAll('input:checked')].map((i) => i.value);
+    const btn = $('btn-save'); btn.disabled = true;
+    const { error } = await sb.rpc('rpc_admin_save_seminar', {
+      p_password: getAdminPassword(), p_id: editingId, p_title: title,
+      p_topic: $('f-topic').value, p_content: $('f-content').value,
+      p_target_grades: grades, p_sessions: sessions,
+    });
+    btn.disabled = false;
+    if (error) { err.textContent = '저장하지 못했어요: ' + error.message; return; }
+    $('ov-edit').style.display = 'none';
+    load();
+  });
+
+  // ---- 신청자 ----
+  async function openApps(id) {
+    appSeminarId = id;
+    const s = seminars.find((x) => x.id === id);
+    $('apps-title').textContent = (s ? s.title : '') + ' 신청자';
+    $('apps-body').innerHTML = '<div class="loading">불러오는 중…</div>';
+    $('ov-apps').style.display = 'flex';
+    await renderApps();
+  }
+  async function renderApps() {
+    const s = seminars.find((x) => x.id === appSeminarId);
+    const { data, error } = await sb.rpc('rpc_admin_list_seminar_applications', { p_password: getAdminPassword(), p_seminar_id: appSeminarId });
+    if (error) { $('apps-body').innerHTML = `<div class="loading">${esc('불러오지 못했어요: ' + error.message)}</div>`; return; }
+    const apps = data || [];
+    const okCount = apps.filter((a) => a.status === 'confirmed').length;
+    let html = `<div style="font-size:13px;font-weight:800;">신청 ${okCount}명</div>`;
+    ((s && s.sessions) || []).forEach((x) => {
+      const mine = apps.filter((a) => a.session_id === x.id && a.status === 'confirmed');
+      html += `<div class="asec">${esc(fmtDate(x.session_date))} ${esc(x.start_time)}<small>${mine.length}명${x.capacity == null ? '' : ' / 정원 ' + x.capacity + '명'}</small></div>`;
+      html += mine.length ? mine.map((a) => appRow(a, false)).join('') : '<div class="empty">신청자가 없어요.</div>';
+    });
+    const cancelled = apps.filter((a) => a.status === 'cancelled');
+    if (cancelled.length) {
+      html += `<details><summary class="asec" style="cursor:pointer;color:#6B7280;">취소된 신청 ${cancelled.length}건</summary>${cancelled.map((a) => appRow(a, true)).join('')}</details>`;
+    }
+    $('apps-body').innerHTML = html;
+  }
+  function appRow(a, isCancelled) {
+    const mem = a.applicant_type === 'member';
+    const who = mem ? (a.student_name || '') : (a.parent_name || '');
+    const l2 = mem
+      ? `자녀 ${esc(a.student_name || '')} · ${esc(a.child_grade || '')} · 학부모 ${esc(fmtPhone(a.parent_phone))}`
+      : `${esc(fmtPhone(a.parent_phone))} · 자녀 ${esc(a.child_grade || '')}${a.referrer ? ' · 추천인 ' + esc(a.referrer) : ''}`;
+    return `<div class="arow">
+      <div class="l1"><span class="nm">${esc(who)}${mem ? ' (학부모)' : ''}</span><span class="badge ${mem ? 'mem' : 'ext'}">${mem ? '재원생' : '외부생'}</span>
+        ${isCancelled ? `<span class="s-d" style="color:#6B7280;font-size:11.5px;">${esc(fmtDate(a.session_date))} ${esc(a.start_time)}</span>` : ''}</div>
+      <div class="l2">${l2}</div>
+      <div class="acts"><button class="mini ${isCancelled ? '' : 'warn'}" data-aid="${esc(a.id)}" data-to="${isCancelled ? 'confirmed' : 'cancelled'}">${isCancelled ? '복원' : '신청 취소'}</button></div>
+    </div>`;
+  }
+  $('apps-body').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-aid]'); if (!btn) return;
+    if (btn.dataset.to === 'cancelled' && !confirm('이 신청을 취소 처리할까요?')) return;
+    btn.disabled = true;
+    const { error } = await sb.rpc('rpc_admin_set_seminar_application_status', {
+      p_password: getAdminPassword(), p_id: btn.dataset.aid, p_status: btn.dataset.to,
+    });
+    if (error) { alert('처리하지 못했어요: ' + error.message); btn.disabled = false; return; }
+    await renderApps(); load();
+  });
+  $('apps-x').addEventListener('click', () => { $('ov-apps').style.display = 'none'; });
+
+  load();
+</script>
+</body>
+</html>
