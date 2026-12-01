@@ -928,9 +928,11 @@
     });
 
     if (rounds.length === 0) {
-      renderEmptyState('card-examapply', '현재 신청 가능한 시험이 없습니다.');
+      // 신청받는 시험도, 이미 신청한 시험도 없으면 카드 자체를 숨김 (시험이 생기면 다시 보임)
+      document.getElementById('card-examapply').style.display = 'none';
       return;
     }
+    document.getElementById('card-examapply').style.display = '';
 
     setCardState(
       'card-examapply',
