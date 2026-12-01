@@ -303,12 +303,10 @@
   }
   function appRow(a, isCancelled) {
     const mem = a.applicant_type === 'member';
-    const who = mem ? (a.student_name || '') : (a.parent_name || '');
-    const l2 = mem
-      ? `자녀 ${esc(a.student_name || '')} · ${esc(a.child_grade || '')} · 학부모 ${esc(fmtPhone(a.parent_phone))}`
-      : `${esc(fmtPhone(a.parent_phone))} · 자녀 ${esc(a.child_grade || '')}${a.referrer ? ' · 추천인 ' + esc(a.referrer) : ''}`;
+    const who = a.student_name || a.parent_name || '';
+    const l2 = `${esc(a.child_grade || '')} · 학부모 ${esc(fmtPhone(a.parent_phone))}${a.referrer ? ' · 추천인 ' + esc(a.referrer) : ''}`;
     return `<div class="arow">
-      <div class="l1"><span class="nm">${esc(who)}${mem ? ' (학부모)' : ''}</span><span class="badge ${mem ? 'mem' : 'ext'}">${mem ? '재원생' : '외부생'}</span>
+      <div class="l1"><span class="nm">${esc(who)} 학생</span><span class="badge ${mem ? 'mem' : 'ext'}">${mem ? '재원생' : '외부생'}</span>
         ${isCancelled ? `<span class="s-d" style="color:#6B7280;font-size:11.5px;">${esc(fmtDate(a.session_date))} ${esc(a.start_time)}</span>` : ''}</div>
       <div class="l2">${l2}</div>
       <div class="acts"><button class="mini ${isCancelled ? '' : 'warn'}" data-aid="${esc(a.id)}" data-to="${isCancelled ? 'confirmed' : 'cancelled'}">${isCancelled ? '복원' : '신청 취소'}</button></div>

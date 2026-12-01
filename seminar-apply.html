@@ -61,11 +61,11 @@
       <div class="title" id="f-title"></div>
       <div class="note" id="f-sub" style="margin-top:6px"></div>
       <form id="f" autocomplete="off" novalidate>
-        <label class="f">학부모 이름
+        <label class="f">학생 이름 <small>(자녀 이름)</small>
           <input type="text" id="f-name" maxlength="30" autocomplete="off"></label>
-        <label class="f">전화번호 <small>(안내를 받을 휴대폰 번호)</small>
+        <label class="f">학부모 전화번호 <small>(안내를 받을 휴대폰 번호)</small>
           <input type="tel" id="f-phone" inputmode="numeric" placeholder="010-0000-0000"></label>
-        <label class="f">자녀 학년
+        <label class="f">학생 학년
           <select id="f-grade">
             <option value="">선택</option>
             <option>초1</option><option>초2</option><option>초3</option><option>초4</option><option>초5</option><option>초6</option>
@@ -81,7 +81,7 @@
 
         <div class="consent">
           <b>개인정보 수집·이용 안내</b><br>
-          · 항목: 학부모 이름, 전화번호, 자녀 학년, 추천인<br>
+          · 항목: 학생 이름, 학생 학년, 학부모 전화번호, 추천인<br>
           · 목적: 학부모 세미나 신청 접수 및 안내 연락<br>
           · 보유 기간: 세미나 종료 후 1년 뒤 파기<br>
           · 동의하지 않을 수 있으나, 동의하지 않으면 신청이 어려워요.
@@ -172,9 +172,9 @@ $('done-back').onclick = () => { $('done-wrap').hidden = true; $('list').hidden 
 $('f').addEventListener('submit', async e => {
   e.preventDefault(); showErr('');
   const name = $('f-name').value.trim(), phone = $('f-phone').value.trim(), grade = $('f-grade').value;
-  if (!name) return showErr('학부모 이름을 입력해 주세요.');
+  if (!name) return showErr('학생 이름을 입력해 주세요.');
   if (!phone) return showErr('전화번호를 입력해 주세요.');
-  if (!grade) return showErr('자녀 학년을 선택해 주세요.');
+  if (!grade) return showErr('학생 학년을 선택해 주세요.');
   const tg = curSeminar.target_grades || [];
   if (tg.length && !tg.includes(grade)) return showErr(`이 세미나는 ${tg.join(', ')} 학부모님이 신청할 수 있어요.`);
   if (!chal) { await newChallenge(); return showErr('확인 문제를 새로 불러왔어요. 다시 풀어 주세요.'); }
@@ -184,14 +184,14 @@ $('f').addEventListener('submit', async e => {
 
   $('f-submit').disabled = true; $('f-submit').textContent = '접수 중...';
   const { data, error } = await sb.rpc('rpc_public_apply_seminar_outsider', {
-    p_session_id: curSession.id, p_parent_name: name, p_parent_phone: phone, p_child_grade: grade,
+    p_session_id: curSession.id, p_student_name: name, p_parent_phone: phone, p_child_grade: grade,
     p_referrer: $('f-ref').value.trim(), p_consent: true, p_website: $('f-website').value,
     p_a: chal.a, p_b: chal.b, p_expires: chal.expires, p_sig: chal.sig, p_answer: ans
   });
   $('f-submit').disabled = false; $('f-submit').textContent = '신청하기';
   if (error) { showErr(friendly(error)); newChallenge(); return; }
   $('form-wrap').hidden = true; $('done-wrap').hidden = false;
-  $('done-msg').textContent = `${name} 학부모님 · ${(data && data.seminar_title) || curSeminar.title} · ${fmtDate(curSession.session_date)} ${curSession.start_time}`;
+  $('done-msg').textContent = `${name} 학생 · ${(data && data.seminar_title) || curSeminar.title} · ${fmtDate(curSession.session_date)} ${curSession.start_time}`;
   window.scrollTo(0, 0);
 });
 
