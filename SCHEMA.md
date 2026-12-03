@@ -533,3 +533,8 @@ order by table_name;
 - 관리자 RPC(원장님 전용): `rpc_admin_list_seminar_reviews`, `rpc_admin_set_seminar_review_best`(세미나마다 베스트 최대 3명), `rpc_admin_delete_seminar_review`.
 - 이벤트: 베스트 3분께 신규 등록 시 3만원 할인(선정 후 30일 이내 등록), 재원생은 선정 다음 달 교육비에서 3만원 차감(차감은 관리자가 직접 입력). 후기 이름은 블로그용 복사 때 가운데를 O로 가림.
 - 관리자 화면 QR은 `qrcode-generator`(CDN)로 브라우저에서 만듦.
+
+## 139 — 공지 대상 학년 여러 개 선택 (2026-12-03)
+- `announcements.target_grade`에 쉼표로 여러 학년 저장 가능(예: `초4,초5,초6,중1`). 12학년 모두면 `전체`. 예전 단일 값(`전체`,`초등`,`중고등`,`초3` 등)은 그대로 동작.
+- `sl_notice_matches(target, grade)`가 쉼표 목록을 풀어서 하나라도 맞으면 참. `rpc_get_announcements`도 이 함수를 쓰도록 통일(학부모 공지 조회·알림톡 받는 사람이 같은 규칙).
+- `admin/announcements.html`: 대상 학년이 체크박스(전체/초등/중등/고등 묶음 + 학년별). 표시는 "초4~6, 중등, 고1"처럼 줄여서 보여줌(`dashboard.html`의 `gradePrefixLabel`도 동일).

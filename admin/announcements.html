@@ -65,6 +65,11 @@
   .modal .btns button { flex:1; padding:12px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer; border:1px solid var(--gray-200); background:#fff; color:var(--ink); }
   .modal .btns button.go { background:var(--navy-900); color:#fff; border-color:var(--navy-900); }
   .modal .btns button:disabled { opacity:.5; cursor:not-allowed; }
+  .gbox { margin-bottom:0; }
+  .grow { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .grow label { display:flex; align-items:center; gap:4px; font-size:13px; font-weight:700; padding:6px 11px; border:1px solid #E3E6EC; border-radius:999px; cursor:pointer; color:#111; margin:0; width:auto; background:#fff; }
+  .grow label input { width:auto; margin:0; }
+  .grow label:has(input:checked) { background:#0A0A0A; border-color:#0A0A0A; color:#fff; }
 </style>
 </head>
 <body>
@@ -78,18 +83,14 @@
   <div class="panel">
     <h1 id="form-title">새 공지 등록</h1>
     <form id="notice-form">
-      <label for="target-grade">대상 학년</label>
-      <select id="target-grade">
-        <option value="전체">전체</option>
-        <option value="초등">초등 전체</option>
-        <option value="중등">중등 전체</option>
-        <option value="고등">고등 전체</option>
-        <option value="중고등">중고등 전체</option>
-        <option value="초1">초1</option><option value="초2">초2</option><option value="초3">초3</option>
-        <option value="초4">초4</option><option value="초5">초5</option><option value="초6">초6</option>
-        <option value="중1">중1</option><option value="중2">중2</option><option value="중3">중3</option>
-        <option value="고1">고1</option><option value="고2">고2</option><option value="고3">고3</option>
-      </select>
+      <label>대상 학년</label>
+      <div id="grade-box" class="gbox">
+        <div class="grow" id="g-groups"></div>
+        <div class="grow" id="g-ele"></div>
+        <div class="grow" id="g-mid"></div>
+        <div class="grow" id="g-high"></div>
+      </div>
+      <div style="font-size:11.5px; color:#98A1B3; margin:6px 0 16px;" id="g-hint">원하는 학년을 체크하세요. 맨 위 칸을 누르면 한꺼번에 선택돼요.</div>
 
       <label for="title">제목</label>
       <input type="text" id="title" placeholder="예: 내신 대비 보강 안내" required>
@@ -140,10 +141,71 @@
 
   document.getElementById('posted-date').valueAsDate = new Date();
 
-  function gradeLabel(g) {
-    if (!g || g === '전체') return '전체';
-    return g;
+  const LEVELS = [['초', 6, 'g-ele', '초등'], ['중', 3, 'g-mid', '중등'], ['고', 3, 'g-high', '고등']];
+  const ALL_GRADES = LEVELS.flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)));
+  function expandTarget(t) {            // 저장된 값 → 학년 목록 (예전 값 '초등','중고등' 등도 풀어 줌)
+    const out = new Set();
+    String(t || '전체').split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => {
+      if (x === '전체') ALL_GRADES.forEach((g) => out.add(g));
+      else if (x === '초등') ALL_GRADES.filter((g) => g[0] === '초').forEach((g) => out.add(g));
+      else if (x === '중등') ALL_GRADES.filter((g) => g[0] === '중').forEach((g) => out.add(g));
+      else if (x === '고등') ALL_GRADES.filter((g) => g[0] === '고').forEach((g) => out.add(g));
+      else if (x === '중고등') ALL_GRADES.filter((g) => g[0] !== '초').forEach((g) => out.add(g));
+      else out.add(x);
+    });
+    return out;
   }
+  function gradeLabel(t) {              // 학년 목록 → 짧은 표시 (예: 초4~6, 중등, 전체)
+    const set = expandTarget(t);
+    if (ALL_GRADES.every((g) => set.has(g))) return '전체';
+    const parts = [];
+    LEVELS.forEach(([k, n, , name]) => {
+      const nums = [];
+      for (let i = 1; i <= n; i++) if (set.has(k + i)) nums.push(i);
+      if (!nums.length) return;
+      if (nums.length === n) { parts.push(name); return; }
+      let i = 0;
+      while (i < nums.length) {
+        let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+        parts.push(j > i ? `${k}${nums[i]}~${nums[j]}` : `${k}${nums[i]}`);
+        i = j + 1;
+      }
+    });
+    return parts.join(', ') || String(t || '전체');
+  }
+  function buildGradeBoxes() {
+    document.getElementById('g-groups').innerHTML =
+      '<label><input type="checkbox" data-grp="all"> 전체</label>' +
+      LEVELS.map(([k, , , name]) => `<label><input type="checkbox" data-grp="${k}"> ${name} 전체</label>`).join('');
+    LEVELS.forEach(([k, n, id]) => {
+      document.getElementById(id).innerHTML = Array.from({ length: n }, (_, i) => `<label><input type="checkbox" class="gchk" value="${k}${i + 1}"> ${k}${i + 1}</label>`).join('');
+    });
+  }
+  function syncGroupBoxes() {
+    const on = new Set(Array.from(document.querySelectorAll('.gchk:checked')).map((c) => c.value));
+    document.querySelector('[data-grp="all"]').checked = ALL_GRADES.every((g) => on.has(g));
+    LEVELS.forEach(([k, n]) => {
+      document.querySelector(`[data-grp="${k}"]`).checked = Array.from({ length: n }, (_, i) => on.has(k + (i + 1))).every(Boolean);
+    });
+  }
+  function setGradeChecks(t) {
+    const set = expandTarget(t);
+    document.querySelectorAll('.gchk').forEach((c) => { c.checked = set.has(c.value); });
+    syncGroupBoxes();
+  }
+  function getTargetValue() {           // 체크 → 저장값 (12학년 모두면 '전체')
+    const on = ALL_GRADES.filter((g) => document.querySelector(`.gchk[value="${g}"]`).checked);
+    if (on.length === ALL_GRADES.length) return '전체';
+    return on.join(',');
+  }
+  buildGradeBoxes(); setGradeChecks('전체');
+  document.getElementById('grade-box').addEventListener('change', (e) => {
+    const g = e.target.dataset && e.target.dataset.grp;
+    if (g) {
+      document.querySelectorAll('.gchk').forEach((c) => { if (g === 'all' || c.value[0] === g) c.checked = e.target.checked; });
+    }
+    syncGroupBoxes();
+  });
 
   const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const MAX_FILES = 5, MAX_BYTES = 10 * 1024 * 1024;
@@ -201,6 +263,7 @@
   function resetForm() {
     editingId = null; kept = []; newFiles = [];
     document.getElementById('notice-form').reset();
+    setGradeChecks('전체');
     document.getElementById('posted-date').valueAsDate = new Date();
     document.getElementById('form-title').textContent = '새 공지 등록';
     document.querySelector('#notice-form button.submit').textContent = '등록하기';
@@ -210,7 +273,7 @@
   function startEdit(id) {
     const it = items.find((x) => x.id === id); if (!it) return;
     editingId = id; kept = (it.attachments || []).slice(); newFiles = [];
-    document.getElementById('target-grade').value = it.target_grade || '전체';
+    setGradeChecks(it.target_grade || '전체');
     document.getElementById('title').value = it.title || '';
     document.getElementById('content').value = it.content || '';
     document.getElementById('posted-date').value = it.posted_date || '';
@@ -366,6 +429,7 @@
 
   document.getElementById('notice-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!getTargetValue()) { alert('대상 학년을 하나 이상 체크해 주세요.'); return; }
     const submitBtn = e.target.querySelector('button[type="submit"]');
     const label = submitBtn.textContent;
     submitBtn.disabled = true;
@@ -378,7 +442,7 @@
         p_password: getAdminPassword(),
         p_title: document.getElementById('title').value.trim(),
         p_content: document.getElementById('content').value.trim(),
-        p_target_grade: document.getElementById('target-grade').value,
+        p_target_grade: getTargetValue(),
         p_posted_date: document.getElementById('posted-date').value,
       };
       let res;

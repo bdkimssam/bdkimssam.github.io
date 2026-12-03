@@ -1109,7 +1109,25 @@
   // target_grade에 따라 목록에 보여줄 때만 [학년] 머릿말을 자동으로 붙임 (title 원본엔 없음)
   function gradePrefixLabel(targetGrade) {
     if (!targetGrade || targetGrade === '전체') return '[전체]';
-    return `[${targetGrade}]`;
+    const parts = String(targetGrade).split(',').map((x) => x.trim()).filter(Boolean);
+    if (parts.length <= 1) return `[${targetGrade}]`;
+    const LV = [['초', 6, '초등'], ['중', 3, '중등'], ['고', 3, '고등']];
+    const set = new Set(parts);
+    if (LV.every(([k, n]) => Array.from({ length: n }, (_, i) => set.has(k + (i + 1))).every(Boolean))) return '[전체]';
+    const out = [];
+    LV.forEach(([k, n, name]) => {
+      const nums = [];
+      for (let i = 1; i <= n; i++) if (set.has(k + i)) nums.push(i);
+      if (!nums.length) return;
+      if (nums.length === n) { out.push(name); return; }
+      let i = 0;
+      while (i < nums.length) {
+        let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+        out.push(j > i ? `${k}${nums[i]}~${nums[j]}` : `${k}${nums[i]}`);
+        i = j + 1;
+      }
+    });
+    return `[${out.join(', ') || targetGrade}]`;
   }
 
   // 공지 첨부: 이미지는 바로 보이고(누르면 크게), 파일은 다운로드 링크
