@@ -41,6 +41,7 @@
   .sess .s .n { color:var(--muted); font-size:12.5px; font-weight:700; }
   .actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
   .mini { appearance:none; border:1px solid var(--gray-200); background:#fff; border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:800; cursor:pointer; color:var(--ink); font-family:inherit; }
+  a.mini { text-decoration:none; display:inline-block; }
   .mini.warn { background:#FEE2E2; border-color:#FCA5A5; color:#B91C1C; }
   .loading { color:var(--muted); font-size:13px; padding:24px 6px; text-align:center; }
   .overlay { position:fixed; inset:0; background:rgba(10,10,10,0.5); display:none; align-items:flex-start; justify-content:center; z-index:50; padding:12px; overflow:auto; }
@@ -193,6 +194,7 @@
       <div class="sess">${sess}</div>
       <div class="actions">
         <button class="mini" data-act="apps">신청자 보기</button>
+        <a class="mini" href="seminar-reviews.html?id=${esc(s.id)}">후기 · QR</a>
         <button class="mini" data-act="edit">수정</button>
         <button class="mini" data-act="closed" data-val="${s.is_closed ? '0' : '1'}">${s.is_closed ? '마감 해제' : '마감하기'}</button>
         <button class="mini" data-act="archived" data-val="${s.archived ? '0' : '1'}">${s.archived ? '보관 해제' : '보관'}</button>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>세미나 후기 | 관리자</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  :root { --black:#0A0A0A; --ink:#161616; --muted:#6B7280; --gray-50:#F5F6F8; --gray-200:#E4E7EC; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:'Pretendard','Noto Sans KR',sans-serif; background:var(--gray-50); color:var(--ink); }
+  header { background: var(--black); color:#fff; padding: 18px 20px; display:flex; align-items:center; justify-content:center; gap:14px; }
+  a.back { color: rgba(255,255,255,0.7); font-size:13px; text-decoration:none; }
+  .brand { font-weight:800; font-size:15px; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 19px; font-weight: 900; margin: 0 0 12px; }
+  select { width:100%; font-size:15px; padding:10px 11px; border-radius:9px; border:1px solid var(--gray-200); font-family:inherit; background:#fff; }
+  .card { background:#fff; border:1px solid var(--gray-200); border-radius:14px; padding:16px 18px; margin-top:12px; }
+  .qr { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .qr img { width:150px; height:150px; border:1px solid var(--gray-200); border-radius:10px; }
+  .qr .t { flex:1; min-width:200px; font-size:12.5px; color:var(--muted); line-height:1.6; word-break:break-all; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .mini { appearance:none; border:1px solid var(--gray-200); background:#fff; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:800; cursor:pointer; color:var(--ink); font-family:inherit; text-decoration:none; display:inline-block; }
+  .mini.on { background:var(--black); border-color:var(--black); color:#fff; }
+  .mini.warn { background:#FEE2E2; border-color:#FCA5A5; color:#B91C1C; }
+  .sum { font-size:13px; font-weight:800; margin:16px 0 4px; }
+  .rv { background:#fff; border:1px solid var(--gray-200); border-radius:12px; padding:13px 15px; margin-top:8px; }
+  .rv.best { border-color:var(--black); box-shadow: inset 4px 0 0 var(--black); }
+  .rv .l1 { display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:14px; }
+  .rv .nm { font-weight:900; }
+  .badge { font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:999px; background:#F3F4F6; color:var(--muted); }
+  .badge.best { background:var(--black); color:#fff; }
+  .rv .meta { font-size:12px; color:var(--muted); margin-top:3px; }
+  .rv .body { margin-top:8px; font-size:13.5px; line-height:1.75; white-space:pre-wrap; color:#1f2937; }
+  .loading { color:var(--muted); font-size:13px; padding:24px 6px; text-align:center; }
+  .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:var(--black); color:#fff; padding:10px 16px; border-radius:10px; font-size:13px; font-weight:700; display:none; z-index:60; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="seminars.html"><i class="fa-solid fa-arrow-left"></i> 학부모 세미나</a>
+  <span class="brand">세미나 후기</span>
+</header>
+
+<main>
+  <h1>세미나 후기</h1>
+  <select id="sel"></select>
+
+  <div class="card">
+    <div class="qr">
+      <img id="qr-img" alt="후기 QR 코드">
+      <div class="t">
+        <b style="color:var(--ink);">후기 작성 QR</b><br>
+        세미나 현장에서 이 QR을 보여 주시면 바로 후기를 쓸 수 있어요.
+        <div id="qr-url" style="margin-top:4px;"></div>
+        <div class="btns">
+          <a class="mini on" id="qr-dl" download="">QR 이미지 저장</a>
+          <button class="mini" id="qr-copy" type="button">링크 복사</button>
+          <a class="mini" id="qr-open" target="_blank" rel="noopener">후기 페이지 열기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sum" id="sum"></div>
+  <div id="list"><div class="loading">불러오는 중…</div></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="../assets/js/supabase-client.js?v=20261009b"></script>
+<script>
+  requireDirector();
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  let seminars = [], curId = null, reviews = [];
+
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, 1800); }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast('복사했어요'); }
+    catch (e) { window.prompt('아래 내용을 복사해 주세요', text); }
+  }
+  function fmtPhone(p) {
+    const d = String(p || '').replace(/\D/g, '');
+    if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+    if (d.length === 10) return d.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+    return p || '';
+  }
+  // 김수영 → 김OO (성만 남기고 가림)
+  function maskName(n) {
+    const s = String(n || '').trim(); if (!s) return '';
+    const chars = [...s];
+    return chars[0] + 'O'.repeat(Math.max(1, Math.min(chars.length - 1, 3)));
+  }
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const k = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    return k;
+  }
+  const reviewUrl = (id) => `${location.origin}/seminar-review.html?s=${id}`;
+
+  async function loadSeminars() {
+    const { data, error } = await sb.rpc('rpc_admin_list_seminars', { p_password: getAdminPassword(), p_include_archived: true });
+    if (error) { $('list').innerHTML = `<div class="loading">${esc('불러오지 못했어요: ' + error.message)}</div>`; return; }
+    seminars = data || [];
+    if (!seminars.length) { $('list').innerHTML = '<div class="loading">등록된 세미나가 없어요.</div>'; $('sel').style.display = 'none'; return; }
+    const want = new URLSearchParams(location.search).get('id');
+    curId = seminars.some((s) => s.id === want) ? want : seminars[0].id;
+    $('sel').innerHTML = seminars.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}${s.topic ? ' · ' + esc(s.topic) : ''}${s.archived ? ' (보관)' : ''}</option>`).join('');
+    $('sel').value = curId;
+    showQr(); loadReviews();
+  }
+  $('sel').addEventListener('change', () => { curId = $('sel').value; showQr(); loadReviews(); });
+
+  function showQr() {
+    const url = reviewUrl(curId);
+    $('qr-url').textContent = url;
+    $('qr-open').href = url;
+    const s = seminars.find((x) => x.id === curId);
+    QRCode.toDataURL(url, { width: 720, margin: 2, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
+      if (err) { $('qr-url').textContent = 'QR을 만들지 못했어요: ' + err.message; return; }
+      $('qr-img').src = dataUrl;
+      $('qr-dl').href = dataUrl;
+      $('qr-dl').download = `세미나후기QR_${(s ? s.title : '세미나').replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
+    });
+  }
+  $('qr-copy').addEventListener('click', () => copyText(reviewUrl(curId)));
+
+  async function loadReviews() {
+    $('list').innerHTML = '<div class="loading">불러오는 중…</div>'; $('sum').textContent = '';
+    const { data, error } = await sb.rpc('rpc_admin_list_seminar_reviews', { p_password: getAdminPassword(), p_seminar_id: curId });
+    if (error) { $('list').innerHTML = `<div class="loading">${esc('불러오지 못했어요: ' + error.message)}</div>`; return; }
+    reviews = data || [];
+    const best = reviews.filter((r) => r.is_best).length;
+    $('sum').textContent = `후기 ${reviews.length}개 · 베스트 ${best}/3`;
+    if (!reviews.length) { $('list').innerHTML = '<div class="loading">아직 후기가 없어요.</div>'; return; }
+    $('list').innerHTML = reviews.map((r) => `<div class="rv ${r.is_best ? 'best' : ''}" data-id="${esc(r.id)}">
+      <div class="l1"><span class="nm">${esc(maskName(r.writer_name))} 학부모님</span>
+        <span class="badge">${esc(r.child_grade)}</span>${r.is_best ? '<span class="badge best">베스트</span>' : ''}</div>
+      <div class="meta">실명 ${esc(r.writer_name)} · ${esc(fmtPhone(r.phone))} · ${esc(fmtTime(r.created_at))}</div>
+      <div class="body">${esc(r.content)}</div>
+      <div class="btns">
+        <button class="mini" data-act="copy">블로그용 복사</button>
+        <button class="mini ${r.is_best ? 'on' : ''}" data-act="best">${r.is_best ? '베스트 해제' : '베스트로 선정'}</button>
+        <button class="mini warn" data-act="del">삭제</button>
+      </div></div>`).join('');
+  }
+
+  $('list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const id = btn.closest('.rv').dataset.id;
+    const r = reviews.find((x) => x.id === id); if (!r) return;
+    const act = btn.dataset.act;
+    if (act === 'copy') {
+      return copyText(`[이벤트 참여 후기]\n${maskName(r.writer_name)} 학부모님 (${r.child_grade} 자녀)\n\n${r.content}`);
+    }
+    if (act === 'del' && !confirm('이 후기를 삭제할까요? 되돌릴 수 없어요.')) return;
+    btn.disabled = true;
+    const res = act === 'best'
+      ? await sb.rpc('rpc_admin_set_seminar_review_best', { p_password: getAdminPassword(), p_id: id, p_value: !r.is_best })
+      : await sb.rpc('rpc_admin_delete_seminar_review', { p_password: getAdminPassword(), p_id: id });
+    if (res.error) { alert('처리하지 못했어요: ' + res.error.message); btn.disabled = false; return; }
+    loadReviews();
+  });
+
+  loadSeminars();
+</script>
+</body>
+</html>
