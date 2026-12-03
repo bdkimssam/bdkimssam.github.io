@@ -525,3 +525,11 @@ order by table_name;
 - 로그인: `rpc_admin_login(p_password, p_role 'director'|'teacher')` → boolean. 로그인하면 입력한 비밀번호를 `sessionStorage`에 저장해 이후 RPC의 `p_password`로 보냄(기존 방식 유지).
 - 변경: `admin/admin-password.html`(원장님 전용, 관리자 홈 "비밀번호 변경") → `rpc_admin_change_password(p_password, p_role, p_new)`(8자 이상, 원장·강사 서로 달라야 함, 예전 비밀번호 재사용 금지: `admin_pw_denylist`에 해시 보관), `rpc_admin_credentials_info`(마지막 변경 시각, 90일 넘으면 화면에서 안내). `changed_at`이 비어 있으면 아직 한 번도 안 바꾼 초기 비밀번호.
 - 교체 전 함수 원본 백업 표(`admin_fn_backup`)는 정상 확인 후 2026-12-03에 삭제함(migration 136).
+
+## 137~138 — 세미나 후기·후기 이벤트 (2026-12-03)
+세미나 후 QR로 작성하는 후기. 공개 작성 페이지 `seminar-review.html?s=<세미나 id>`, 원장님 전용 `admin/seminar-reviews.html`(세미나 카드 "후기 · QR" 버튼, QR 이미지 저장·링크 복사·후기 목록).
+- `seminar_reviews`(seminar_id, writer_name, child_grade, phone, content, publish_consent, privacy_consented_at, `is_best`, created_at, updated_at). RLS 켜짐/정책 없음. 홈페이지에는 후기를 보여주지 않음(블로그에 원장님이 직접 게시).
+- 공개 RPC: `rpc_public_get_seminar_for_review`, `rpc_public_submit_seminar_review`(이름·학년·연락처·후기 10~1500자, 개인정보·블로그 게시 동의 2개, 봇 방지).
+- 관리자 RPC(원장님 전용): `rpc_admin_list_seminar_reviews`, `rpc_admin_set_seminar_review_best`(세미나마다 베스트 최대 3명), `rpc_admin_delete_seminar_review`.
+- 이벤트: 베스트 3분께 신규 등록 시 3만원 할인(선정 후 30일 이내 등록), 재원생은 선정 다음 달 교육비에서 3만원 차감(차감은 관리자가 직접 입력). 후기 이름은 블로그용 복사 때 가운데를 O로 가림.
+- 관리자 화면 QR은 `qrcode-generator`(CDN)로 브라우저에서 만듦.
