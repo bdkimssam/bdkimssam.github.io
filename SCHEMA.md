@@ -524,4 +524,4 @@ order by table_name;
 - 서버 안에서 관리자 RPC를 부를 때는 `admin_internal_token()`(sl_secret 기반, 브라우저는 모름)을 비밀번호 자리에 넣음(`send_tuition_notice`).
 - 로그인: `rpc_admin_login(p_password, p_role 'director'|'teacher')` → boolean. 로그인하면 입력한 비밀번호를 `sessionStorage`에 저장해 이후 RPC의 `p_password`로 보냄(기존 방식 유지).
 - 변경: `admin/admin-password.html`(원장님 전용, 관리자 홈 "비밀번호 변경") → `rpc_admin_change_password(p_password, p_role, p_new)`(8자 이상, 원장·강사 서로 달라야 함, 예전 비밀번호 재사용 금지: `admin_pw_denylist`에 해시 보관), `rpc_admin_credentials_info`(마지막 변경 시각, 90일 넘으면 화면에서 안내). `changed_at`이 비어 있으면 아직 한 번도 안 바꾼 초기 비밀번호.
-- `admin_fn_backup` — 교체 전 함수 원본(예전 비밀번호 포함). 정상 확인 후 삭제할 것.
+- 교체 전 함수 원본 백업 표(`admin_fn_backup`)는 정상 확인 후 2026-12-03에 삭제함(migration 136).
