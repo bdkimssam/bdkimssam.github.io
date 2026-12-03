@@ -7,7 +7,6 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <style>
   :root { --black:#0A0A0A; --ink:#161616; --muted:#6B7280; --gray-50:#F5F6F8; --gray-200:#E4E7EC; }
   * { box-sizing: border-box; }
@@ -115,17 +114,51 @@
   }
   $('sel').addEventListener('change', () => { curId = $('sel').value; showQr(); loadReviews(); });
 
-  function showQr() {
+  const QR_LIBS = [
+    'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
+    'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'
+  ];
+  let qrLibPromise = null;
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    if (qrLibPromise) return qrLibPromise;
+    qrLibPromise = (async () => {
+      for (const src of QR_LIBS) {
+        const ok = await new Promise((res) => {
+          const el = document.createElement('script');
+          el.src = src; el.onload = () => res(!!window.qrcode); el.onerror = () => res(false);
+          document.head.appendChild(el);
+        });
+        if (ok) return;
+      }
+      throw new Error('QR 라이브러리를 불러오지 못했어요');
+    })();
+    return qrLibPromise;
+  }
+  function makeQrPng(text, size) {
+    const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), margin = 2, cell = Math.floor(size / (n + margin * 2));
+    const px = cell * (n + margin * 2);
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, px, px); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.isDark(r, q)) g.fillRect((q + margin) * cell, (r + margin) * cell, cell, cell);
+    return c.toDataURL('image/png');
+  }
+  async function showQr() {
     const url = reviewUrl(curId);
     $('qr-url').textContent = url;
     $('qr-open').href = url;
     const s = seminars.find((x) => x.id === curId);
-    QRCode.toDataURL(url, { width: 720, margin: 2, errorCorrectionLevel: 'M' }, (err, dataUrl) => {
-      if (err) { $('qr-url').textContent = 'QR을 만들지 못했어요: ' + err.message; return; }
+    try {
+      await loadQrLib();
+      const dataUrl = makeQrPng(url, 720);
       $('qr-img').src = dataUrl;
       $('qr-dl').href = dataUrl;
       $('qr-dl').download = `세미나후기QR_${(s ? s.title : '세미나').replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
-    });
+    } catch (err) {
+      $('qr-url').textContent = url + '  (QR을 만들지 못했어요: ' + err.message + ')';
+    }
   }
   $('qr-copy').addEventListener('click', () => copyText(reviewUrl(curId)));
 
