@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학부모 세미나 후기 | 봉덕김쌤수학학원</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --black:#0A0A0A; --ink:#161616; --muted:#6B7280; --gray-50:#F5F6F8; --gray-200:#E4E7EC; --red:#B91C1C; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:'Pretendard','Noto Sans KR',sans-serif; background:var(--gray-50); color:var(--ink); }
+  header { background:var(--black); color:#fff; padding:16px 20px; text-align:center; font-weight:800; font-size:15px; }
+  main { max-width:560px; margin:0 auto; padding:22px 16px 60px; }
+  h1 { font-size:20px; font-weight:900; margin:0 0 4px; }
+  .topic { font-size:14px; font-weight:700; color:#374151; line-height:1.55; margin-bottom:14px; }
+  .card { background:#fff; border:1px solid var(--gray-200); border-radius:14px; padding:16px 18px; margin-bottom:12px; }
+  .event { background:var(--black); color:#fff; border-radius:14px; padding:14px 16px; margin-bottom:12px; font-size:13.5px; line-height:1.7; }
+  .event b { font-weight:900; }
+  label.f { display:block; font-size:13px; font-weight:700; margin-top:13px; }
+  label.f:first-child { margin-top:0; }
+  label.f small { color:var(--muted); font-weight:500; }
+  input[type=text], input[type=tel], select, textarea { width:100%; margin-top:5px; padding:11px 12px; border:1px solid var(--gray-200); border-radius:10px; font:inherit; font-size:16px; background:#fff; }
+  textarea { min-height:150px; resize:vertical; line-height:1.65; }
+  .count { text-align:right; font-size:11.5px; color:var(--muted); margin-top:3px; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .consent { margin-top:16px; padding:12px 14px; background:var(--gray-50); border-radius:10px; font-size:12.5px; line-height:1.65; color:#374151; }
+  .consent label { display:flex; gap:8px; align-items:flex-start; margin-top:8px; font-weight:800; font-size:13px; cursor:pointer; }
+  .consent input { margin-top:3px; }
+  .btn { appearance:none; width:100%; margin-top:14px; border:1px solid var(--black); background:var(--black); color:#fff; border-radius:10px; padding:13px 16px; font:inherit; font-size:15px; font-weight:800; cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .err { margin-top:12px; font-size:13px; color:var(--red); font-weight:700; line-height:1.5; }
+  .done { text-align:center; padding:30px 10px; }
+  .done .ic { font-size:40px; }
+  .done h2 { font-size:18px; margin:10px 0 6px; }
+  .note { font-size:13px; color:var(--muted); line-height:1.7; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>봉덕김쌤수학학원</header>
+<main>
+  <div id="loading" class="note" style="text-align:center;padding:40px 0;">불러오는 중...</div>
+  <div id="bad" class="card note" hidden style="text-align:center;">후기 링크가 올바르지 않아요. 학원으로 문의해 주세요.</div>
+
+  <div id="page" hidden>
+    <h1 id="s-title"></h1>
+    <div class="topic" id="s-topic"></div>
+
+    <div class="event">
+      🎁 <b>세미나 후기 이벤트</b><br>
+      후기를 남겨 주신 분 중 <b>베스트 후기 3분</b>께 신규 등록 시 <b>3만원 할인</b>을 드려요.<br>
+      재원생은 다음 달 교육비에서 3만원을 차감해 드려요.<br>
+      <span style="opacity:.75;font-size:12.5px;">선정되신 분께는 남겨 주신 연락처로 따로 안내드려요.</span>
+    </div>
+
+    <form class="card" id="f" autocomplete="off" novalidate>
+      <label class="f">학부모 이름
+        <input type="text" id="f-name" maxlength="30" autocomplete="off"></label>
+      <label class="f">자녀 학년
+        <select id="f-grade">
+          <option value="">선택</option>
+          <option>초1</option><option>초2</option><option>초3</option><option>초4</option><option>초5</option><option>초6</option>
+          <option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option>
+        </select></label>
+      <label class="f">연락처 <small>(베스트 선정 안내용)</small>
+        <input type="tel" id="f-phone" inputmode="numeric" placeholder="010-0000-0000"></label>
+      <label class="f">세미나 후기
+        <textarea id="f-content" maxlength="1500" placeholder="세미나에서 도움이 되었던 점, 느낀 점을 편하게 적어 주세요."></textarea></label>
+      <div class="count"><span id="cnt">0</span> / 1500</div>
+
+      <div class="hp" aria-hidden="true"><label>웹사이트<input type="text" id="f-website" tabindex="-1" autocomplete="off"></label></div>
+
+      <label class="f">확인 문제: <span id="q-a"></span> + <span id="q-b"></span> = ?
+        <input type="text" id="f-answer" inputmode="numeric" maxlength="3" style="max-width:110px"></label>
+
+      <div class="consent">
+        <b>개인정보 수집·이용 및 후기 게시 안내</b><br>
+        · 항목: 학부모 이름, 자녀 학년, 연락처, 후기 내용<br>
+        · 목적: 후기 이벤트 접수, 베스트 선정 안내, 학원 블로그 게시<br>
+        · 블로그에는 이름의 일부를 가려서(예: 김OO 학부모님) 올려요. 연락처는 게시하지 않아요.<br>
+        · 보유 기간: 후기 이벤트 종료 후 1년 뒤 파기
+        <label><input type="checkbox" id="f-privacy"> 개인정보 수집·이용에 동의합니다.</label>
+        <label><input type="checkbox" id="f-publish"> 후기를 학원 블로그에 올리는 것에 동의합니다.</label>
+      </div>
+
+      <div class="err" id="f-err" hidden></div>
+      <button class="btn" id="f-submit" type="submit">후기 남기기</button>
+    </form>
+  </div>
+
+  <div id="done" class="card done" hidden>
+    <div class="ic">💌</div>
+    <h2>후기 감사합니다!</h2>
+    <p class="note">소중한 후기가 접수되었어요.<br>베스트 후기로 선정되시면 연락드릴게요.</p>
+  </div>
+</main>
+
+<script src="assets/js/supabase-client.js?v=20261009b"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sid = new URLSearchParams(location.search).get('s');
+let chal = null;
+
+function friendly(error) {
+  const m = (error && error.message) || '';
+  if (error && (error.code === 'PGRST202' || /Could not find the function/i.test(m))) return '아직 후기 기능이 준비 중이에요. 학원으로 문의해 주세요.';
+  return m || '잠시 후 다시 시도해 주세요.';
+}
+function showErr(msg) { const e = $('f-err'); e.textContent = msg || ''; e.hidden = !msg; }
+
+async function newChallenge() {
+  $('q-a').textContent = '…'; $('q-b').textContent = '…'; $('f-answer').value = '';
+  const { data, error } = await sb.rpc('rpc_public_challenge');
+  if (error || !data || !data.length) { chal = null; showErr(friendly(error)); return; }
+  chal = data[0]; $('q-a').textContent = chal.a; $('q-b').textContent = chal.b;
+}
+
+async function init() {
+  const ok = sid && /^[0-9a-f-]{36}$/i.test(sid);
+  const { data, error } = ok ? await sb.rpc('rpc_public_get_seminar_for_review', { p_seminar_id: sid }) : { error: true };
+  $('loading').hidden = true;
+  if (error || !data) { $('bad').hidden = false; return; }
+  $('s-title').textContent = data.title + ' 후기';
+  $('s-topic').textContent = data.topic || '';
+  $('page').hidden = false;
+  newChallenge();
+}
+
+$('f-content').addEventListener('input', () => { $('cnt').textContent = $('f-content').value.length; });
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); showErr('');
+  const name = $('f-name').value.trim(), grade = $('f-grade').value, phone = $('f-phone').value.trim(), content = $('f-content').value.trim();
+  if (!name) return showErr('학부모 이름을 입력해 주세요.');
+  if (!grade) return showErr('자녀 학년을 선택해 주세요.');
+  if (!phone) return showErr('연락처를 입력해 주세요.');
+  if (content.length < 10) return showErr('후기를 10자 이상 적어 주세요.');
+  if (!chal) { await newChallenge(); return showErr('확인 문제를 새로 불러왔어요. 다시 풀어 주세요.'); }
+  const ans = parseInt($('f-answer').value, 10);
+  if (isNaN(ans)) return showErr('확인 문제의 답을 입력해 주세요.');
+  if (!$('f-privacy').checked) return showErr('개인정보 수집·이용에 동의해 주세요.');
+  if (!$('f-publish').checked) return showErr('블로그 게시에 동의해 주세요.');
+
+  $('f-submit').disabled = true; $('f-submit').textContent = '등록 중...';
+  const { error } = await sb.rpc('rpc_public_submit_seminar_review', {
+    p_seminar_id: sid, p_name: name, p_grade: grade, p_phone: phone, p_content: content,
+    p_publish_consent: true, p_privacy_consent: true, p_website: $('f-website').value,
+    p_a: chal.a, p_b: chal.b, p_expires: chal.expires, p_sig: chal.sig, p_answer: ans
+  });
+  $('f-submit').disabled = false; $('f-submit').textContent = '후기 남기기';
+  if (error) { showErr(friendly(error)); newChallenge(); return; }
+  $('page').hidden = true; $('done').hidden = false; window.scrollTo(0, 0);
+});
+
+init();
+</script>
+</body>
+</html>
