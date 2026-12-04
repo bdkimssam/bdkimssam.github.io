@@ -1072,7 +1072,9 @@
           const sessions = s.sessions || [];
           if (s.is_closed || !sessions.some((x) => x.state === 'open')) return;
           const rows = sessions.map((x) => {
-            const left = x.capacity == null ? '' : (x.state === 'full' ? ' · 정원 마감' : ` · 남은 자리 ${Math.max(0, x.capacity - x.confirmed)}자리`);
+            // 남은 자리는 3자리 미만일 때만 표시 (넉넉할 때는 숨김)
+            const rem = x.capacity == null ? null : Math.max(0, x.capacity - x.confirmed);
+            const left = rem == null ? '' : (x.state === 'full' ? ' · 정원 마감' : (rem < 3 ? ` · 남은 자리 ${rem}자리` : ''));
             return `<div class="text-ink/85"><b class="text-navy-900">${esc(md(x.session_date))} ${esc(x.start_time)}</b><span class="text-muted">${esc(left)}</span></div>`;
           }).join('');
           cards.push(card('학부모 세미나', badge('신청 가능', 'open'), s.title, s.topic, chips(s.target_grades), rows, btn('seminar-apply.html', '세미나 신청하기')));
