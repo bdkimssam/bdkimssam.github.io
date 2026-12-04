@@ -119,6 +119,7 @@
       <a href="#tuition" class="hover:text-white transition-colors">교육비 안내</a>
       <a href="#system" class="hover:text-white transition-colors">학습 시스템</a>
       <a href="#policy" class="hover:text-white transition-colors">학원생활안내</a>
+      <a id="nav-apply" href="#apply" class="hidden hover:text-white transition-colors">신청 안내</a>
     </nav>
 
     <div class="flex items-center gap-2 md:gap-3">
@@ -142,6 +143,7 @@
     <a href="#tuition" class="block py-1.5">교육비 안내</a>
     <a href="#system" class="block py-1.5">학습 시스템</a>
     <a href="#policy" class="block py-1.5">학원생활안내</a>
+    <a id="nav-apply-m" href="#apply" class="hidden py-1.5">신청 안내</a>
     <button type="button" class="js-login-trigger block w-full py-1.5 appearance-none bg-transparent cursor-pointer text-gold-400 text-left">학부모 로그인(마이페이지)</button>
   </div>
 </header>
@@ -212,6 +214,18 @@
         </p>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- ===================== 신청 안내 (신청 가능한 세미나·특강이 있을 때만 표시) ===================== -->
+<section id="apply" class="hidden bg-gray-50 py-16 md:py-20 scroll-mt-16">
+  <div class="max-w-7xl mx-auto px-5 sm:px-8">
+    <div class="max-w-2xl mb-10">
+      <p class="section-eyebrow text-navy-600 text-[13px] font-bold mb-3 uppercase">Apply</p>
+      <h2 class="text-2xl md:text-[32px] font-black text-navy-900 leading-tight tracking-tight">신청 안내</h2>
+      <p class="mt-3 text-muted text-[14.5px] leading-relaxed">지금 신청할 수 있는 학부모 세미나와 방학특강이에요. 재원생은 학부모 마이페이지에서 신청해 주세요.</p>
+    </div>
+    <div id="apply-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
   </div>
 </section>
 
@@ -1015,6 +1029,100 @@
 </div>
 
 <script src="assets/js/supabase-client.js?v=20261009b"></script>
+<script>
+  // ===================== 신청 안내: 신청 가능한 세미나·방학특강 불러오기 =====================
+  // 신청 가능한 게 하나도 없거나 불러오기에 실패하면 이 영역과 메뉴 항목은 계속 숨겨져 있습니다.
+  (async function loadApplyNotice() {
+    try {
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+      const md = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return `${m}/${dd}(${DOW[new Date(y, m - 1, dd).getDay()]})`; };
+      const mdShort = (d) => { if (!d) return ''; const [, m, dd] = String(d).slice(0, 10).split('-').map(Number); return `${m}/${dd}`; };
+      const won = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR') + '원');
+      const todayKst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+
+      const chips = (arr) => (arr && arr.length)
+        ? `<div class="mt-3 flex flex-wrap gap-1.5">${arr.map((g) => `<span class="text-[12px] font-bold bg-gray-100 text-navy-700 rounded-full px-2.5 py-0.5">${esc(g)}</span>`).join('')}</div>` : '';
+      const row = (label, value) => `<div class="flex gap-3"><span class="w-14 shrink-0 text-muted font-bold">${label}</span><span class="text-ink/85">${value}</span></div>`;
+      const badge = (text, kind) => {
+        const cls = kind === 'open' ? 'bg-navy-900 text-white' : kind === 'wait' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-muted';
+        return `<span class="shrink-0 text-[12px] font-bold rounded-full px-2.5 py-1 ${cls}">${esc(text)}</span>`;
+      };
+      const card = (kind, badgeHtml, title, subtitle, chipsHtml, rowsHtml, actionHtml) => `
+        <div class="rounded-2xl border border-navy-900/10 bg-white p-6 flex flex-col">
+          <div class="flex items-center justify-between gap-3"><span class="text-[12.5px] font-bold text-muted">${kind}</span>${badgeHtml}</div>
+          <h3 class="mt-2 font-black text-navy-900 text-[17px] leading-snug">${esc(title)}</h3>
+          ${subtitle ? `<p class="mt-1 text-[13.5px] text-muted leading-relaxed">${esc(subtitle)}</p>` : ''}
+          ${chipsHtml}
+          <div class="mt-4 space-y-1.5 text-[13.5px] leading-relaxed">${rowsHtml}</div>
+          <div class="mt-auto pt-5">${actionHtml}</div>
+        </div>`;
+      const btn = (href, label) => `<a href="${href}" class="block text-center bg-navy-900 hover:bg-black transition-colors text-white font-bold text-[14.5px] py-3 rounded-xl">${label}</a>`;
+
+      const [semRes, lecRes] = await Promise.all([
+        sb.rpc('rpc_public_list_seminars'),
+        sb.rpc('rpc_public_list_special_lectures'),
+      ]);
+
+      const cards = [];
+
+      // 학부모 세미나: 마감되지 않았고 자리가 남은 회차가 하나라도 있는 것만
+      if (!semRes.error) {
+        (semRes.data || []).forEach((s) => {
+          const sessions = s.sessions || [];
+          if (s.is_closed || !sessions.some((x) => x.state === 'open')) return;
+          const rows = sessions.map((x) => {
+            const left = x.capacity == null ? '' : (x.state === 'full' ? ' · 정원 마감' : ` · 남은 자리 ${Math.max(0, x.capacity - x.confirmed)}자리`);
+            return `<div class="text-ink/85"><b class="text-navy-900">${esc(md(x.session_date))} ${esc(x.start_time)}</b><span class="text-muted">${esc(left)}</span></div>`;
+          }).join('');
+          cards.push(card('학부모 세미나', badge('신청 가능', 'open'), s.title, s.topic, chips(s.target_grades), rows, btn('seminar-apply.html', '세미나 신청하기')));
+        });
+      }
+
+      // 방학특강(외부생): 신청 가능 / 대기 접수 / 오픈 예정만 (마감된 것은 숨김)
+      if (!lecRes.error) {
+        (lecRes.data || []).forEach((l) => {
+          if (!['open', 'waitlist', 'soon'].includes(l.state)) return;
+          let fee = '';
+          if (l.fee != null) {
+            const eb = l.early_bird_fee != null && l.early_bird_deadline && todayKst <= String(l.early_bird_deadline).slice(0, 10);
+            fee = eb ? `<s class="text-muted">${esc(won(l.fee))}</s> <b>얼리버드 ${esc(won(l.early_bird_fee))}</b> <span class="text-muted">(${esc(mdShort(l.early_bird_deadline))}까지 납부 시)</span>` : esc(won(l.fee));
+          }
+          let rows = '';
+          if (l.start_date) rows += row('기간', esc(l.end_date ? `${mdShort(l.start_date)} ~ ${mdShort(l.end_date)}` : `${mdShort(l.start_date)} ~`));
+          if (l.schedule_text) rows += row('시간', esc(l.schedule_text));
+          if (fee) rows += row('특강비', fee);
+          if (l.apply_deadline) rows += row('마감', esc(md(l.apply_deadline)));
+          let badgeHtml, action;
+          if (l.state === 'open') {
+            badgeHtml = badge('신청 가능', 'open');
+            rows += row('자리', `남은 자리 ${Math.max(0, l.capacity - l.confirmed_count)}자리 (정원 ${l.capacity}명)`);
+            action = btn('special-apply.html', '특강 신청하기');
+          } else if (l.state === 'waitlist') {
+            badgeHtml = badge('대기 접수', 'wait');
+            rows += row('자리', '정원 마감 · 대기로 접수돼요');
+            action = btn('special-apply.html', '대기 신청하기');
+          } else {
+            badgeHtml = badge('오픈 예정', 'soon');
+            action = `<p class="text-center text-[13px] text-muted font-semibold py-3 rounded-xl bg-gray-50">${l.outsider_open_date ? `외부생 신청은 ${esc(md(l.outsider_open_date))}부터 가능해요` : '외부생 신청 시작일은 추후 안내드려요'}</p>`;
+          }
+          cards.push(card('방학특강 · 외부생 신청', badgeHtml, l.title, '', chips(l.target_grades), rows, action));
+        });
+      }
+
+      if (!cards.length) return;
+      document.getElementById('apply-grid').innerHTML = cards.join('');
+      ['apply', 'nav-apply', 'nav-apply-m'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
+      const mnav = document.getElementById('nav-apply-m');
+      if (mnav) mnav.classList.add('block');
+    } catch (e) {
+      console.warn('신청 안내 불러오기 실패(영역은 숨김 유지):', e);
+    }
+  })();
+</script>
 <script>
   // ===================== 카카오 SDK 초기화 =====================
   Kakao.init('4a840ca14ad4c41bce73a60d0bd51203');
