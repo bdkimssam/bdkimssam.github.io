@@ -108,7 +108,6 @@
       <span class="w-9 h-9 rounded-md bg-gold-500 text-navy-900 flex items-center justify-center font-black text-sm">봉</span>
       <span class="text-white font-bold text-[15px] md:text-base tracking-tight leading-tight">
         봉덕김쌤수학학원
-        <span class="hidden sm:inline text-white/50 font-medium text-xs ml-1">Bongdeok Math</span>
       </span>
     </a>
 
@@ -119,6 +118,7 @@
       <a href="#tuition" class="hover:text-white transition-colors">교육비 안내</a>
       <a href="#system" class="hover:text-white transition-colors">학습 시스템</a>
       <a href="#policy" class="hover:text-white transition-colors">학원생활안내</a>
+      <a id="nav-notice" href="#notice" class="hidden hover:text-white transition-colors">공지사항</a>
       <a id="nav-apply" href="#apply" class="hidden hover:text-white transition-colors">신청 안내</a>
     </nav>
 
@@ -143,6 +143,7 @@
     <a href="#tuition" class="block py-1.5">교육비 안내</a>
     <a href="#system" class="block py-1.5">학습 시스템</a>
     <a href="#policy" class="block py-1.5">학원생활안내</a>
+    <a id="nav-notice-m" href="#notice" class="hidden py-1.5">공지사항</a>
     <a id="nav-apply-m" href="#apply" class="hidden py-1.5">신청 안내</a>
     <button type="button" class="js-login-trigger block w-full py-1.5 appearance-none bg-transparent cursor-pointer text-gold-400 text-left">학부모 로그인(마이페이지)</button>
   </div>
@@ -226,6 +227,19 @@
       <p class="mt-3 text-muted text-[14.5px] leading-relaxed">지금 신청할 수 있는 학부모 세미나와 방학특강이에요. 재원생은 학부모 마이페이지에서 신청해 주세요.</p>
     </div>
     <div id="apply-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </div>
+</section>
+
+<!-- ===================== 공지사항 (외부 공개로 체크한 공지가 있을 때만 표시) ===================== -->
+<section id="notice" class="hidden bg-white py-16 md:py-20 scroll-mt-16">
+  <div class="max-w-3xl mx-auto px-5 sm:px-8">
+    <div class="mb-8">
+      <p class="section-eyebrow text-navy-600 text-[13px] font-bold mb-3 uppercase">Notice</p>
+      <h2 class="text-2xl md:text-[32px] font-black text-navy-900 leading-tight tracking-tight">공지사항</h2>
+      <p class="mt-3 text-muted text-[14.5px] leading-relaxed">학년별 모집 현황과 새로 시작하는 반 소식을 알려드려요.</p>
+    </div>
+    <div id="notice-list" class="border-t border-navy-900/10"></div>
+    <button type="button" id="notice-more" class="hidden mt-5 mx-auto text-[13.5px] font-bold text-navy-700 hover:text-navy-900 border border-navy-900/15 rounded-full px-5 py-2">지난 공지 더보기</button>
   </div>
 </section>
 
@@ -1123,6 +1137,83 @@
       if (mnav) mnav.classList.add('block');
     } catch (e) {
       console.warn('신청 안내 불러오기 실패(영역은 숨김 유지):', e);
+    }
+  })();
+</script>
+<script>
+  // ===================== 공지사항: 외부 공개로 체크한 공지 불러오기 =====================
+  // 공개 공지가 없거나 불러오기에 실패하면 이 영역과 메뉴 항목은 계속 숨겨져 있습니다.
+  (async function loadPublicNotices() {
+    try {
+      const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const LEVELS = [['초', 6, '초등'], ['중', 3, '중등'], ['고', 3, '고등']];
+      const ALL = LEVELS.flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)));
+      function gradeLabel(t) {
+        const set = new Set();
+        String(t || '전체').split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => {
+          if (x === '전체') ALL.forEach((g) => set.add(g));
+          else if (x === '초등' || x === '중등' || x === '고등') ALL.filter((g) => g[0] === x[0]).forEach((g) => set.add(g));
+          else if (x === '중고등') ALL.filter((g) => g[0] !== '초').forEach((g) => set.add(g));
+          else set.add(x);
+        });
+        if (ALL.every((g) => set.has(g))) return '';
+        const parts = [];
+        LEVELS.forEach(([k, n, name]) => {
+          const nums = [];
+          for (let i = 1; i <= n; i++) if (set.has(k + i)) nums.push(i);
+          if (!nums.length) return;
+          if (nums.length === n) { parts.push(name); return; }
+          let i = 0;
+          while (i < nums.length) {
+            let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+            parts.push(j > i ? `${k}${nums[i]}~${nums[j]}` : `${k}${nums[i]}`);
+            i = j + 1;
+          }
+        });
+        return parts.join(', ');
+      }
+      const dateKo = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return `${y}.${m}.${dd}`; };
+      const isImg = (a) => /^image\//.test(a.type || '');
+      const safeUrl = (u) => /^https:\/\//.test(String(u || '')) ? u : '#';
+
+      const { data, error } = await sb.rpc('rpc_public_list_announcements');
+      if (error || !Array.isArray(data) || !data.length) return;
+
+      const rowHtml = (n) => {
+        const tag = gradeLabel(n.target_grade);
+        const atts = n.attachments || [];
+        const attHtml = atts.length ? `<div class="mt-4 flex flex-wrap gap-2">${atts.map((a) => isImg(a)
+          ? `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(a.url))}" alt="${esc(a.name)}" class="max-h-44 rounded-lg border border-navy-900/10"></a>`
+          : `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener" class="text-[13px] font-bold text-navy-700 bg-gray-100 rounded-lg px-3 py-1.5">📎 ${esc(a.name)}</a>`).join('')}</div>` : '';
+        return `<details class="group border-b border-navy-900/10">
+          <summary class="flex items-center gap-3 py-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            ${tag ? `<span class="shrink-0 text-[12px] font-bold bg-gray-100 text-navy-700 rounded-full px-2.5 py-0.5">${esc(tag)}</span>` : ''}
+            <span class="flex-1 min-w-0 font-bold text-navy-900 text-[15.5px] leading-snug">${esc(n.title)}</span>
+            <span class="shrink-0 text-[12.5px] text-muted">${esc(dateKo(n.posted_date))}</span>
+            <i class="fa-solid fa-chevron-down text-[11px] text-muted transition-transform group-open:rotate-180"></i>
+          </summary>
+          <div class="pb-5 text-[14px] leading-[1.8] text-ink/85 whitespace-pre-wrap">${esc(n.content || '')}${attHtml}</div>
+        </details>`;
+      };
+      const SHOW = 3;
+      const list = document.getElementById('notice-list');
+      list.innerHTML = data.map((n, i) => i < SHOW ? rowHtml(n) : rowHtml(n).replace('<details class="', '<details data-more="1" hidden class="')).join('');
+      const more = document.getElementById('notice-more');
+      if (data.length > SHOW) {
+        more.classList.remove('hidden');
+        more.addEventListener('click', () => {
+          list.querySelectorAll('details[data-more]').forEach((d) => d.removeAttribute('hidden'));
+          more.classList.add('hidden');
+        });
+      }
+      ['notice', 'nav-notice', 'nav-notice-m'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
+      const mnav = document.getElementById('nav-notice-m');
+      if (mnav) mnav.classList.add('block');
+    } catch (e) {
+      console.warn('공지사항 불러오기 실패(영역은 숨김 유지):', e);
     }
   })();
 </script>

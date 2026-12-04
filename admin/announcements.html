@@ -46,6 +46,9 @@
   .att-item .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .att-item .sz { color:#98A1B3; font-size:11.5px; flex-shrink:0; }
   .att-item button { background:none; border:none; color:#C0392B; cursor:pointer; font-size:13px; }
+  label.pub-box { display:flex; align-items:flex-start; gap:8px; font-size:13px; font-weight:600; color:var(--ink); background:#FFF8E6; border:1px solid #F1DFA6; border-radius:10px; padding:11px 13px; margin-bottom:16px; cursor:pointer; line-height:1.5; }
+  label.pub-box input { width:auto; margin:3px 0 0; }
+  .pub-tag { display:inline-block; margin-left:6px; font-size:11px; font-weight:800; color:#92400E; background:#FEF3C7; padding:1px 7px; border-radius:999px; }
   .hint { font-size:11.5px; color:#98A1B3; margin:-12px 0 12px; }
   button.cancel { width:100%; padding:11px; border-radius:10px; border:1px solid var(--gray-200); background:#fff; color:var(--ink); font-weight:800; font-size:14px; cursor:pointer; margin-top:8px; display:none; }
   .edit-btn { flex-shrink:0; background:none; border:none; color:#3D4FA0; font-size:13px; cursor:pointer; padding: 4px 6px; }
@@ -98,6 +101,9 @@
 
       <label for="content">내용</label>
       <textarea id="content" placeholder="공지 내용을 입력하세요" required></textarea>
+
+      <label class="pub-box"><input type="checkbox" id="is-public"> <span><b>외부 공개</b> — 로그인하지 않은 분도 홈페이지 「공지사항」에서 볼 수 있어요</span></label>
+      <div class="hint" style="margin-top:-6px;">학년별 TO, 신규반 모집처럼 외부 분들께 알릴 내용만 체크하세요. 체크하지 않은 공지는 재원생 학부모에게만 보여요.</div>
 
       <label for="posted-date">작성일</label>
       <input type="date" id="posted-date" required>
@@ -264,6 +270,7 @@
     editingId = null; kept = []; newFiles = [];
     document.getElementById('notice-form').reset();
     setGradeChecks('전체');
+    document.getElementById('is-public').checked = false;
     document.getElementById('posted-date').valueAsDate = new Date();
     document.getElementById('form-title').textContent = '새 공지 등록';
     document.querySelector('#notice-form button.submit').textContent = '등록하기';
@@ -277,6 +284,7 @@
     document.getElementById('title').value = it.title || '';
     document.getElementById('content').value = it.content || '';
     document.getElementById('posted-date').value = it.posted_date || '';
+    document.getElementById('is-public').checked = !!it.is_public;
     document.getElementById('form-title').textContent = '공지 수정';
     document.querySelector('#notice-form button.submit').textContent = '수정 저장';
     document.getElementById('cancel-edit').style.display = 'block';
@@ -402,7 +410,7 @@
           <summary>
             <span class="tag">[${esc(gradeLabel(item.target_grade))}]</span>
             <div class="t">${esc(item.title)}${atts.length ? `<span class="clip"><i class="fa-solid fa-paperclip"></i> ${atts.length}</span>` : ''}</div>
-            <div class="d">${esc(item.posted_date || '')}${sentTag(item.id)}</div>
+            <div class="d">${esc(item.posted_date || '')}${item.is_public ? '<span class="pub-tag">외부 공개</span>' : ''}${sentTag(item.id)}</div>
           </summary>
           <div class="c">${esc(item.content || '(내용 없음)')}${attHtml}</div>
         </details>
@@ -444,11 +452,11 @@
         p_content: document.getElementById('content').value.trim(),
         p_target_grade: getTargetValue(),
         p_posted_date: document.getElementById('posted-date').value,
+        p_is_public: document.getElementById('is-public').checked,
       };
       let res;
       if (editingId) res = await sb.rpc('rpc_admin_update_announcement', { ...common, p_id: editingId, p_attachments: attachments });
-      else if (attachments.length) res = await sb.rpc('rpc_admin_add_announcement', { ...common, p_attachments: attachments });
-      else res = await sb.rpc('rpc_admin_add_announcement', common);   // 첨부 없는 공지는 예전 방식 그대로
+      else res = await sb.rpc('rpc_admin_add_announcement', { ...common, p_attachments: attachments });
       if (res.error) {
         const missing = res.error.code === 'PGRST202' || /Could not find the function/i.test(res.error.message || '');
         throw new Error(missing ? '첨부·수정 기능 SQL(74번)이 DB에 아직 없어요. 안내드린 SQL을 먼저 실행해 주세요.' : res.error.message);
