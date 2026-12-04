@@ -66,6 +66,7 @@
   button.act.suggested.in  { background:var(--green); color:#fff; }
   button.act.suggested.out { background:var(--orange); color:#fff; }
   button.act:disabled { opacity:.5; }
+  button.act:not(.suggested) { height:76px; font-size:24px; }
   button.link { margin:18px auto 0; display:block; background:none; border:none; color:var(--muted); font-family:inherit; font-size:16px; font-weight:700; padding:10px 16px; cursor:pointer; }
 
   .msg { text-align:center; font-size:15px; margin-top:12px; min-height:22px; color:#C0392B; font-weight:700; }
@@ -347,14 +348,15 @@
     } else {
       $('state').textContent = head + '오늘은 아직 기록이 없어요';
     }
-    // 등원/하원은 항상 같은 크기, 같은 순서로 보여줌 (큰 버튼을 잘못 누르는 실수 방지)
-    const order = [T_IN, T_OUT];
+    // 마지막 기록이 '등원'이면 하원을, 그 외에는 등원을 크게 보여줌
+    const suggested = lastType === T_IN ? T_OUT : T_IN;
+    const order = suggested === T_IN ? [T_IN, T_OUT] : [T_OUT, T_IN];
     const box = $('actions');
     box.innerHTML = '';
     order.forEach((type) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'act ' + (type === T_IN ? 'in' : 'out');
+      b.className = 'act ' + (type === T_IN ? 'in' : 'out') + (type === suggested ? ' suggested' : '');
       b.textContent = type;
       b.addEventListener('click', () => doCheck(type));
       box.appendChild(b);
