@@ -394,7 +394,10 @@
     busy = false;
     if (error) {
       if (handleAuthError(error)) return;
-      $('action-msg').textContent = (error.message || '').includes('먼저 등원') ? '먼저 등원을 눌러 주세요.' : '기록하지 못했어요. 다시 눌러주세요.';
+      const em = error.message || '';
+      $('action-msg').textContent = em.includes('먼저 등원') ? '먼저 등원을 눌러 주세요.'
+        : em.includes('방금 하원') ? '방금 하원했어요. 잠시 후에 다시 눌러 주세요.'
+        : '기록하지 못했어요. 다시 눌러주세요.';
       document.querySelectorAll('#actions button').forEach((b) => { b.disabled = false; });
       return;
     }
