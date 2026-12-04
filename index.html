@@ -1086,9 +1086,10 @@
         (lecRes.data || []).forEach((l) => {
           if (!['open', 'waitlist', 'soon'].includes(l.state)) return;
           let fee = '';
-          if (l.fee != null) {
-            const eb = l.early_bird_fee != null && l.early_bird_deadline && todayKst <= String(l.early_bird_deadline).slice(0, 10);
-            fee = eb ? `<s class="text-muted">${esc(won(l.fee))}</s> <b>얼리버드 ${esc(won(l.early_bird_fee))}</b> <span class="text-muted">(${esc(mdShort(l.early_bird_deadline))}까지 납부 시)</span>` : esc(won(l.fee));
+          // 외부생에게 적용되는 금액 (외부생 칸을 비운 특강은 DB가 재원생 금액으로 채워서 내려줘요)
+          if (l.outsider_fee != null) {
+            const eb = l.outsider_early_bird_fee != null && l.outsider_early_bird_deadline && todayKst <= String(l.outsider_early_bird_deadline).slice(0, 10);
+            fee = eb ? `<s class="text-muted">${esc(won(l.outsider_fee))}</s> <b>얼리버드 ${esc(won(l.outsider_early_bird_fee))}</b> <span class="text-muted">(${esc(mdShort(l.outsider_early_bird_deadline))}까지 납부 시)</span>` : esc(won(l.outsider_fee));
           }
           let rows = '';
           if (l.start_date) rows += row('기간', esc(l.end_date ? `${mdShort(l.start_date)} ~ ${mdShort(l.end_date)}` : `${mdShort(l.start_date)} ~`));
