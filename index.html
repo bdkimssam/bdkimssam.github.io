@@ -1146,32 +1146,6 @@
   (async function loadPublicNotices() {
     try {
       const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const LEVELS = [['초', 6, '초등'], ['중', 3, '중등'], ['고', 3, '고등']];
-      const ALL = LEVELS.flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)));
-      function gradeLabel(t) {
-        const set = new Set();
-        String(t || '전체').split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => {
-          if (x === '전체') ALL.forEach((g) => set.add(g));
-          else if (x === '초등' || x === '중등' || x === '고등') ALL.filter((g) => g[0] === x[0]).forEach((g) => set.add(g));
-          else if (x === '중고등') ALL.filter((g) => g[0] !== '초').forEach((g) => set.add(g));
-          else set.add(x);
-        });
-        if (ALL.every((g) => set.has(g))) return '';
-        const parts = [];
-        LEVELS.forEach(([k, n, name]) => {
-          const nums = [];
-          for (let i = 1; i <= n; i++) if (set.has(k + i)) nums.push(i);
-          if (!nums.length) return;
-          if (nums.length === n) { parts.push(name); return; }
-          let i = 0;
-          while (i < nums.length) {
-            let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
-            parts.push(j > i ? `${k}${nums[i]}~${nums[j]}` : `${k}${nums[i]}`);
-            i = j + 1;
-          }
-        });
-        return parts.join(', ');
-      }
       const dateKo = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return `${y}.${m}.${dd}`; };
       const isImg = (a) => /^image\//.test(a.type || '');
       const safeUrl = (u) => /^https:\/\//.test(String(u || '')) ? u : '#';
@@ -1180,14 +1154,12 @@
       if (error || !Array.isArray(data) || !data.length) return;
 
       const rowHtml = (n) => {
-        const tag = gradeLabel(n.target_grade);
         const atts = n.attachments || [];
         const attHtml = atts.length ? `<div class="mt-4 flex flex-wrap gap-2">${atts.map((a) => isImg(a)
           ? `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener"><img src="${esc(safeUrl(a.url))}" alt="${esc(a.name)}" class="max-h-44 rounded-lg border border-navy-900/10"></a>`
           : `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener" class="text-[13px] font-bold text-navy-700 bg-gray-100 rounded-lg px-3 py-1.5">📎 ${esc(a.name)}</a>`).join('')}</div>` : '';
         return `<details class="group border-b border-navy-900/10">
           <summary class="flex items-center gap-3 py-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            ${tag ? `<span class="shrink-0 text-[12px] font-bold bg-gray-100 text-navy-700 rounded-full px-2.5 py-0.5">${esc(tag)}</span>` : ''}
             <span class="flex-1 min-w-0 font-bold text-navy-900 text-[15.5px] leading-snug">${esc(n.title)}</span>
             <span class="shrink-0 text-[12.5px] text-muted">${esc(dateKo(n.posted_date))}</span>
             <i class="fa-solid fa-chevron-down text-[11px] text-muted transition-transform group-open:rotate-180"></i>
