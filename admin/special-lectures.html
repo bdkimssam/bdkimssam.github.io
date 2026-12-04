@@ -603,25 +603,41 @@
   }
   const won = (n) => Number(n).toLocaleString('ko-KR') + '원';
   // 결제일(없으면 오늘 기준)로 계산한 특강비: 직접 입력한 금액 > 얼리버드(결제일이 마감일 이내) > 정가
-  function priceFor(l, dateStr, override) {
+  // 신청자 구분(재원생/외부생)에 따라 적용되는 정가·얼리버드. 외부생 칸을 비운 항목은 재원생 값을 그대로 씀
+  // (DB의 rpc_admin_set_application_payment 와 같은 규칙)
+  function feeSet(l, a) {
+    if (!l) return { fee: null, eb: null, ebDate: null };
+    if (a && a.applicant_type === 'outsider') {
+      const ownEb = l.outsider_early_bird_fee != null;
+      return {
+        fee: l.outsider_fee != null ? l.outsider_fee : l.fee,
+        eb: ownEb ? l.outsider_early_bird_fee : l.early_bird_fee,
+        ebDate: ownEb ? l.outsider_early_bird_deadline : l.early_bird_deadline,
+      };
+    }
+    return { fee: l.fee, eb: l.early_bird_fee, ebDate: l.early_bird_deadline };
+  }
+  function priceFor(l, dateStr, override, a) {
     if (override != null && override !== '') return { amount: Number(override), kind: '직접 지정' };
-    if (!l || l.fee == null) return { amount: null, kind: '' };
-    if (l.early_bird_fee != null && l.early_bird_deadline && dateStr && dateStr <= l.early_bird_deadline) return { amount: l.early_bird_fee, kind: '얼리버드' };
-    return { amount: l.fee, kind: '정가' };
+    const f = feeSet(l, a);
+    if (!l || f.fee == null) return { amount: null, kind: '' };
+    if (f.eb != null && f.ebDate && dateStr && dateStr <= f.ebDate) return { amount: f.eb, kind: '얼리버드' };
+    return { amount: f.fee, kind: '정가' };
   }
   function payHtml(a) {
     if (a.status !== 'confirmed') return '';
     const l = lectures.find((x) => String(x.id) === String(appLectureId));
+    const fs = feeSet(l, a);
     if (a.paid_at) {
-      const eb = !a.fee_override && l && l.early_bird_fee != null && a.paid_amount === l.early_bird_fee ? ' (얼리버드)' : a.fee_override != null ? ' (직접 지정)' : '';
+      const eb = !a.fee_override && l && fs.eb != null && a.paid_amount === fs.eb ? ' (얼리버드)' : a.fee_override != null ? ' (직접 지정)' : '';
       return `<div class="pay paid">💰 <b>납부 완료</b> ${esc(a.paid_at.slice(5).replace('-', '/'))} · ${a.pay_method === 'card' ? '카드' : '현금'} · <b>${won(a.paid_amount)}</b>${eb}${a.fee_note ? `<br>메모: ${esc(a.fee_note)}` : ''}</div>`;
     }
-    const due = priceFor(l, seoulToday(), a.fee_override);
+    const due = priceFor(l, seoulToday(), a.fee_override, a);
     let t = '미납';
     if (due.amount != null) {
       t += ` · 오늘 납부하면 <b>${won(due.amount)}</b>${due.kind === '얼리버드' ? ' (얼리버드)' : due.kind === '직접 지정' ? ' (직접 지정)' : ''}`;
-      if (a.fee_override == null && l && l.early_bird_fee != null && l.early_bird_deadline) {
-        t += due.kind === '얼리버드' ? ` · ${esc(l.early_bird_deadline.slice(5).replace('-', '/'))}까지 이 금액` : ` · 얼리버드 마감(${esc(l.early_bird_deadline.slice(5).replace('-', '/'))})이 지났어요`;
+      if (a.fee_override == null && l && fs.eb != null && fs.ebDate) {
+        t += due.kind === '얼리버드' ? ` · ${esc(fs.ebDate.slice(5).replace('-', '/'))}까지 이 금액` : ` · 얼리버드 마감(${esc(fs.ebDate.slice(5).replace('-', '/'))})이 지났어요`;
       }
     } else t += ' · 특강비가 등록되지 않았어요';
     return `<div class="pay">🕓 ${t}${a.fee_note ? `<br>메모: ${esc(a.fee_note)}` : ''}</div>`;
@@ -884,15 +900,17 @@
   function payPreview() {
     const l = lectures.find((x) => String(x.id) === String(appLectureId));
     const d = $('p-date').value, ov = $('p-override').value.trim();
-    const r = priceFor(l, d, ov === '' ? null : ov);
+    const r = priceFor(l, d, ov === '' ? null : ov, payTarget);
+    const who = payTarget && payTarget.applicant_type === 'outsider' ? '외부생 ' : '';
     $('p-preview').innerHTML = r.amount == null ? '특강비가 등록되지 않았어요. 실제 특강비를 직접 입력해 주세요.'
-      : `받을 금액 <b>${won(r.amount)}</b> <small>(${r.kind}${r.kind === '얼리버드' ? ' — 결제일이 마감일 이내' : r.kind === '정가' && l && l.early_bird_fee != null ? ' — 얼리버드 마감 후' : ''})</small>`;
+      : `받을 금액 <b>${won(r.amount)}</b> <small>(${who}${r.kind}${r.kind === '얼리버드' ? ' — 결제일이 마감일 이내' : r.kind === '정가' && l && feeSet(l, payTarget).eb != null ? ' — 얼리버드 마감 후' : ''})</small>`;
   }
   function openPay(a) {
     payTarget = a;
     $('pay-title').textContent = `${a.student_name} 결제`;
     const l = lectures.find((x) => String(x.id) === String(appLectureId));
-    $('pay-info').innerHTML = l ? `정가 ${l.fee != null ? won(l.fee) : '(미등록)'}${l.early_bird_fee != null ? ` · 얼리버드 ${won(l.early_bird_fee)} (${esc(l.early_bird_deadline)}까지 납부)` : ''}` : '';
+    const fsInfo = feeSet(l, a);
+    $('pay-info').innerHTML = l ? `${a.applicant_type === 'outsider' ? '외부생 ' : ''}정가 ${fsInfo.fee != null ? won(fsInfo.fee) : '(미등록)'}${fsInfo.eb != null ? ` · 얼리버드 ${won(fsInfo.eb)} (${esc(fsInfo.ebDate)}까지 납부)` : ''}` : '';
     $('p-date').value = a.paid_at || seoulToday();
     $('p-method').value = a.pay_method || '';
     $('p-override').value = a.fee_override != null ? a.fee_override : '';
