@@ -51,7 +51,7 @@
 <main>
   <div>
     <h1>월별 매출 (교육비 + 특강비)</h1>
-    <p class="sub">실제로 돈을 받은 날(결제일·입금일) 기준이에요. 교육비는 결제 관리, 특강비는 방학특강 관리에 입력한 내용이 모여요. 이번 달은 진행 중이에요.</p>
+    <p class="sub">실제로 돈을 받은 날(결제일·입금일) 기준이에요. 교육비는 결제 관리, 특강비는 방학특강 관리에 입력한 내용이 모여요. 이번 달은 진행 중이에요. 2026년 10월부터 보여 줘요.</p>
   </div>
 
   <div class="panel">
@@ -78,13 +78,17 @@
     const tbl = document.getElementById('rv-table');
     const { data, error } = await sb.rpc('rpc_admin_stats_revenue_monthly', { p_password: getAdminPassword() });
     if (error) { tbl.textContent = '불러오지 못했어요: ' + error.message; return; }
-    document.getElementById('rv-tuition').textContent = won(data.tuition_total);
-    document.getElementById('rv-special').textContent = won(data.special_total);
-    document.getElementById('rv-grand').textContent = won(data.grand_total);
+    // 2026년 10월부터 집계해요 (그 전 달은 퇴원생 기록이 없어서 뺐어요)
+    const START_MONTH = '2026-10';
+    const all = (data.months || []).filter((m) => m.month >= START_MONTH);
+    const sum = (k) => all.reduce((a, m) => a + Number(m[k] || 0), 0);
+    document.getElementById('rv-tuition').textContent = won(sum('tuition_amount'));
+    document.getElementById('rv-special').textContent = won(sum('special_amount'));
+    document.getElementById('rv-grand').textContent = won(sum('total_amount'));
 
     const now = new Date();
     const curKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    const months = (data.months || []).slice().reverse(); // 최근 달이 위로
+    const months = all.slice().reverse(); // 최근 달이 위로
     tbl.innerHTML = months.length
       ? '<table class="spt rev"><colgroup><col class="c-m"><col class="c-amt"><col class="c-amt"><col class="c-amt"></colgroup>' +
         '<thead><tr><th>월</th><th>교육비</th><th>특강비</th><th>합계</th></tr></thead><tbody>' +
