@@ -155,11 +155,12 @@
       </div>
       <div class="hint" style="margin:-4px 0 12px;">외부생 금액은 외부생이 신청한 경우에만 적용돼요. <b>칸을 비우면 위의 재원생 금액이 그대로</b> 적용돼요. 외부생 얼리버드는 금액과 마감일을 같이 입력하거나 같이 비워 주세요.</div>
       </div>
-      <div class="row2">
-        <div class="field"><label for="f-lunch-fee">도시락비 (원, 기수 전체 금액)</label><input type="number" id="f-lunch-fee" min="0" step="1000" placeholder="도시락이 없으면 비우기"></div>
+      <div class="field" style="margin-bottom:10px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;cursor:pointer;"><input type="checkbox" id="f-lunch-on"> 🍱 도시락 선택 가능</label>
+        <div class="hint" style="margin:4px 0 0;">체크하면 재원생 신청 화면에 <b>도시락 선택</b> 체크박스가 나타나요. 특강비와는 별도로 받는 금액이에요. 체크하지 않으면 도시락이 없는 특강이에요.</div></div>
+      <div class="row2" id="lunch-wrap" style="display:none;">
+        <div class="field"><label for="f-lunch-fee">도시락비 (원, 기수 전체 금액)</label><input type="number" id="f-lunch-fee" min="0" step="1000" placeholder="예) 105000"></div>
         <div class="field"></div>
       </div>
-      <div class="hint" style="margin:-4px 0 12px;">금액을 넣으면 재원생 신청 화면에 <b>도시락 선택</b> 체크박스가 나타나요. 특강비와는 별도로 받는 금액이고, 비워 두면 도시락이 없는 특강이에요.</div>
       <div class="row3">
         <div class="field"><label for="f-member-open">재원생 신청 시작일</label><input type="date" id="f-member-open"></div>
         <div class="field" id="o-open-wrap"><label for="f-outsider-open">외부생 신청 시작일</label><input type="date" id="f-outsider-open"></div>
@@ -407,6 +408,13 @@
     }
   }
   $('f-members-only').addEventListener('change', applyMembersOnly);
+  // 도시락: 체크하면 도시락비 칸이 나타나요 (체크 해제 = 도시락 없음)
+  function applyLunchOn() {
+    const on = $('f-lunch-on').checked;
+    $('lunch-wrap').style.display = on ? '' : 'none';
+    if (!on) $('f-lunch-fee').value = '';
+  }
+  $('f-lunch-on').addEventListener('change', applyLunchOn);
 
   let editingOldText = '';
   // 시·분 선택 (시: 7~22시, 분: 10분 단위). 숨은 칸(f-stime/f-etime)에 "HH:MM"을 담아요.
@@ -453,6 +461,8 @@
     $('f-o-eb-fee').value = l && l.outsider_early_bird_fee != null ? l.outsider_early_bird_fee : '';
     $('f-o-eb-date').value = l ? d10(l.outsider_early_bird_deadline) : '';
     $('f-lunch-fee').value = l && l.lunch_fee != null ? l.lunch_fee : '';
+    $('f-lunch-on').checked = !!(l && l.lunch_fee != null);
+    $('lunch-wrap').style.display = $('f-lunch-on').checked ? '' : 'none';
     $('f-member-open').value = l ? d10(l.member_open_date) : '';
     $('f-outsider-open').value = l ? d10(l.outsider_open_date) : '';
     outsiderTouched = !!(l && l.outsider_open_date);
@@ -487,6 +497,7 @@
     const start = $('f-start').value, end = $('f-end').value;
     if (start && end && end < start) { err.textContent = '종료일이 시작일보다 빠를 수 없어요.'; return; }
     if ($('f-stime').value && $('f-etime').value && $('f-etime').value <= $('f-stime').value) { err.textContent = '종료 시간이 시작 시간보다 늦어야 해요.'; return; }
+    if ($('f-lunch-on').checked && $('f-lunch-fee').value.trim() === '') { err.textContent = '도시락비를 입력해 주세요. (도시락이 없으면 "도시락 선택 가능"을 해제해 주세요.)'; return; }
     const mo = $('f-member-open').value, oo = $('f-outsider-open').value;
     if (mo && oo && oo < mo) { err.textContent = '외부생 신청 시작일이 재원생 신청 시작일보다 빠를 수 없어요.'; return; }
 
@@ -529,7 +540,7 @@
       p_outsider_fee: oFeeRaw === '' ? null : parseInt(oFeeRaw, 10),
       p_outsider_early_bird_fee: oEbRaw === '' ? null : parseInt(oEbRaw, 10),
       p_outsider_early_bird_deadline: oEbDate || null,
-      p_lunch_fee: $('f-lunch-fee').value.trim() === '' ? null : parseInt($('f-lunch-fee').value, 10),
+      p_lunch_fee: !$('f-lunch-on').checked || $('f-lunch-fee').value.trim() === '' ? null : parseInt($('f-lunch-fee').value, 10),
       p_members_only: $('f-members-only').checked,
     };
     let { error } = await sb.rpc('rpc_admin_save_special_lecture', { ...payload, p_days: daysVal });
