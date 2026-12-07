@@ -986,6 +986,11 @@
     // 결제 완료 표시 (SQL 86 전이거나 실패하면 '결제선생 링크' 안내만 보여요)
     const paidRes = await sb.rpc('rpc_get_special_paid', { p_student_code: studentCode });
     const paidSet = new Set(paidRes.error || !paidRes.data ? [] : paidRes.data.map((r) => r.lecture_id));
+    // 도시락(선택): 특강에 도시락비가 있을 때만 체크박스가 보여요
+    const lunchBox = (l) => l.lunch_fee == null ? '' :
+      `<label style="display:flex; align-items:flex-start; gap:8px; margin-top:10px; padding:10px 12px; border:1px solid var(--gray-200); border-radius:10px; font-size:13px; line-height:1.55; cursor:pointer;">
+        <input type="checkbox" class="speclec-lunch" data-id="${esc(l.id)}" style="margin-top:3px; width:16px; height:16px;">
+        <span><b>🍱 도시락 신청</b> (${Number(l.lunch_fee).toLocaleString('ko-KR')}원)<br><span style="font-size:12px; color:var(--faint);">특강비와 별도 · 선택한 기수 전체 제공 · 결석해도 환불·이월되지 않아요</span></span></label>`;
     const payHtml = (l) => (l.my_status === 'confirmed' || l.my_status === 'pending')
       ? (paidSet.has(l.id)
         ? `<div style="margin-top:8px; font-size:13px; font-weight:800; color:#15803D;">💰 결제 완료</div>`
@@ -1003,11 +1008,12 @@
       else if (l.my_status === 'waitlist') status = badge(`⏳ 대기 ${l.my_wait_pos || ''}번`, '#FEF3C7', '#B45309');
       else if (l.my_status === 'pending') status = badge('확인 중', '#E0F2FE', '#0369A1');
       else if (l.my_status === 'cancelled') status = badge('취소됨', '#F3F4F6', '#6B7280');
-      else if (l.state === 'open') action = `<button type="button" class="speclec-apply" data-id="${esc(l.id)}" data-wait="0" style="width:100%; margin-top:10px; padding:11px; border-radius:10px; border:1px solid var(--navy-900); background:var(--navy-900); color:#fff; font:inherit; font-weight:800; cursor:pointer;">신청하기</button>`;
-      else if (l.state === 'waitlist') action = `<button type="button" class="speclec-apply" data-id="${esc(l.id)}" data-wait="1" style="width:100%; margin-top:10px; padding:11px; border-radius:10px; border:1px solid #B45309; background:#fff; color:#B45309; font:inherit; font-weight:800; cursor:pointer;">정원 마감 · 대기 신청하기</button>`;
+      else if (l.state === 'open') action = lunchBox(l) + `<button type="button" class="speclec-apply" data-id="${esc(l.id)}" data-wait="0" style="width:100%; margin-top:10px; padding:11px; border-radius:10px; border:1px solid var(--navy-900); background:var(--navy-900); color:#fff; font:inherit; font-weight:800; cursor:pointer;">신청하기</button>`;
+      else if (l.state === 'waitlist') action = lunchBox(l) + `<button type="button" class="speclec-apply" data-id="${esc(l.id)}" data-wait="1" style="width:100%; margin-top:10px; padding:11px; border-radius:10px; border:1px solid #B45309; background:#fff; color:#B45309; font:inherit; font-weight:800; cursor:pointer;">정원 마감 · 대기 신청하기</button>`;
       else if (l.state === 'full') action = `<div style="margin-top:10px; font-size:12.5px; color:var(--faint);">정원과 대기가 모두 차서 마감되었어요.</div>`;
       else if (l.state === 'soon') action = `<div style="margin-top:10px; font-size:12.5px; color:var(--faint);">${l.member_open_date ? `${md(l.member_open_date)}부터 신청할 수 있어요.` : '신청 시작일은 추후 안내드려요.'}</div>`;
       else if (l.state === 'closed') action = `<div style="margin-top:10px; font-size:12.5px; color:var(--faint);">신청이 마감되었어요.</div>`;
+      const lunchMine = (l.my_lunch && l.my_status && l.my_status !== 'cancelled') ? `<div style="margin-top:8px; font-size:13px; font-weight:800;">🍱 도시락 신청함 <span style="font-weight:600; color:var(--faint);">· 도시락비는 학원에서 따로 안내드려요</span></div>` : '';
       const left = Math.max(0, l.capacity - l.confirmed_count);
       return `<div style="border:1px solid var(--gray-200); border-radius:12px; padding:13px 14px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span style="font-weight:800; font-size:14.5px;">${esc(l.title)}</span>${status}</div>
@@ -1022,7 +1028,7 @@
           })()}</div>` : ''}
           ${l.apply_deadline ? `<div>⏰ 신청 마감 ${esc(md(l.apply_deadline))}</div>` : ''}
           ${!l.my_status && l.state === 'open' ? `<div>🪑 남은 자리 ${left}자리 (정원 ${l.capacity}명)</div>` : ''}
-        </div>${payHtml(l)}${action}${l.my_status === 'confirmed' ? fbHtml(l.id) : ''}</div>`;
+        </div>${payHtml(l)}${lunchMine}${action}${l.my_status === 'confirmed' ? fbHtml(l.id) : ''}</div>`;
     }).join('')}<div style="font-size:11.5px; color:var(--faint); line-height:1.6;">신청 후 취소·변경은 학원으로 문의해 주세요.</div></div>`);
 
     document.querySelectorAll('#card-speclec .speclec-apply').forEach((btn) => {
@@ -1031,9 +1037,12 @@
         const msg = btn.dataset.wait === '1'
           ? `${lec.title}\n\n정원이 차서 "대기"로 접수돼요. 자리가 나면 학원에서 연락드려요.\n신청하시겠어요?`
           : `${lec.title}\n\n신청하시겠어요?`;
-        if (!confirm(msg)) return;
+        const lunchCb = document.querySelector(`#card-speclec .speclec-lunch[data-id="${btn.dataset.id}"]`);
+        const wantLunch = !!(lunchCb && lunchCb.checked);
+        const lunchMsg = lec.lunch_fee != null ? `\n\n도시락: ${wantLunch ? '신청 (' + Number(lec.lunch_fee).toLocaleString('ko-KR') + '원)' : '신청 안 함'}` : '';
+        if (!confirm(lunchMsg ? msg.replace(/\n+신청하시겠어요\?$/, lunchMsg + '\n\n신청하시겠어요?') : msg)) return;
         btn.disabled = true; btn.textContent = '신청 중...';
-        const res = await sb.rpc('rpc_apply_special_lecture', { p_student_code: studentCode, p_lecture_id: btn.dataset.id });
+        const res = await sb.rpc('rpc_apply_special_lecture', { p_student_code: studentCode, p_lecture_id: btn.dataset.id, p_lunch: wantLunch });
         if (res.error) {
           const missing = res.error.code === 'PGRST202' || /Could not find the function/i.test(res.error.message || '');
           alert(missing ? '아직 신청 기능이 준비 중이에요. 학원으로 문의해 주세요.' : '신청 실패: ' + res.error.message);
