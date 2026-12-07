@@ -38,17 +38,17 @@
   .stat-box .lbl { font-size:11.5px; color:var(--muted); margin-top:2px; }
   .stat-box.unpaid .num { color:#DC2626; }
   .stat-box.paid .num { color:#16A34A; }
-  .sp-pay { margin-top:10px; border-top:1px solid var(--gray-200); padding-top:10px; font-size:13.5px; }
-  .sp-pay .sp-head { display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:800; padding:4px 0; }
-  .sp-pay .sp-head .sp-sum { font-weight:900; }
-  .sp-pay .sp-head .sp-label::after { content:' ▸'; color:var(--muted); }
-  .sp-pay.open .sp-head .sp-label::after { content:' ▾'; }
-  .sp-pay .sp-list { display:none; margin-top:6px; }
-  .sp-pay.open .sp-list { display:block; }
-  .sp-pay .sp-row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--gray-200); color:var(--text, #111); }
-  .sp-pay .sp-row:last-child { border-bottom:none; }
-  .sp-pay .sp-row .sp-n { color:var(--muted); white-space:nowrap; }
-  .sp-pay .sp-none { color:var(--muted); padding:6px 0; }
+  .sp-title { font-size:16px; font-weight:900; margin:0 0 4px; }
+  .sp-h { font-size:13px; font-weight:800; margin:20px 0 6px; }
+  table.spt { width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.spt th { text-align:right; font-size:12px; color:var(--muted); font-weight:700; padding:0 0 8px; border-bottom:1px solid var(--gray-200); }
+  table.spt th:first-child { text-align:left; }
+  table.spt td { padding:10px 0; border-bottom:1px solid var(--gray-200); text-align:right; white-space:nowrap; }
+  table.spt td:first-child { text-align:left; font-weight:700; white-space:normal; }
+  table.spt tr.cur td { background:var(--gray-50); font-weight:800; }
+  table.spt tr.tot td { font-weight:900; border-bottom:none; }
+  table.spt .un { color:#DC2626; font-weight:700; }
+  .sp-none { color:var(--muted); font-size:13px; padding:10px 0; }
 
   /* 요금표 */
   .rate-toggle { text-align:center; margin-top:2px; }
@@ -202,15 +202,22 @@
         <div class="lbl">이번 달 수납액</div>
       </div>
     </div>
-    <div class="sp-pay" id="sp-pay">
-      <div class="sp-head" id="sp-head">
-        <span class="sp-label">방학특강 수납 (결제일 기준)</span>
-        <span class="sp-sum" id="sp-sum">-</span>
-      </div>
-      <div class="sp-list" id="sp-list"></div>
-    </div>
     <div class="rate-toggle"><button type="button" id="rate-toggle-btn">교육비 요금표 보기/수정</button></div>
     <div id="rate-panel" style="display:none;"></div>
+  </div>
+
+  <div class="panel" id="sp-panel">
+    <h2 class="sp-title">방학특강 수납</h2>
+    <p class="sub">특강비만 따로 모았어요. 결제일 기준이고, 위의 교육비 수납액에는 포함되지 않아요.</p>
+    <div class="stats-row" style="margin-top:14px;">
+      <div class="stat-box paid"><div class="num" id="sp-total-count">-</div><div class="lbl">납부 건수</div></div>
+      <div class="stat-box unpaid"><div class="num" id="sp-total-unpaid">-</div><div class="lbl">미납 (결제 입력 전)</div></div>
+      <div class="stat-box"><div class="num" id="sp-total-amount">-</div><div class="lbl">특강비 수납 합계</div></div>
+    </div>
+    <div class="sp-h">특강별 합계</div>
+    <div id="sp-by-lecture"></div>
+    <div class="sp-h">월별 합계 (결제일 기준)</div>
+    <div id="sp-by-month"></div>
   </div>
 
   <div class="panel" id="list-panel">
@@ -410,38 +417,43 @@
     if (!un.error) (un.data || []).forEach((x) => unpaidNotice.set(x.student_code, { count: x.sent_count, last: x.last_sent_at }));
     renderStats();
     renderList();
-    loadSpecialPay();
   }
   loadPayments();
 
-  // ===== 방학특강 수납 (결제일 기준, 선택한 달) =====
-  document.getElementById('sp-head').addEventListener('click', () => {
-    document.getElementById('sp-pay').classList.toggle('open');
-  });
-  async function loadSpecialPay() {
-    const sumEl = document.getElementById('sp-sum');
-    const listEl = document.getElementById('sp-list');
-    sumEl.textContent = '-';
-    listEl.innerHTML = '';
-    const { data, error } = await sb.rpc('rpc_admin_stats_special_payments', {
-      p_password: getAdminPassword(),
-      p_month: monthStr(currentMonth),
-    });
+  // ===== 방학특강 수납 (결제일 기준) =====
+  const won = (n) => Number(n || 0).toLocaleString('ko-KR') + '원';
+  async function loadSpecialOverview() {
+    const lecEl = document.getElementById('sp-by-lecture');
+    const monEl = document.getElementById('sp-by-month');
+    const { data, error } = await sb.rpc('rpc_admin_stats_special_overview', { p_password: getAdminPassword() });
     if (error) {
-      sumEl.textContent = '불러오지 못했어요';
-      listEl.textContent = error.message;
+      lecEl.textContent = '불러오지 못했어요: ' + error.message;
+      monEl.textContent = '';
       return;
     }
-    const n = Number(data.total_count || 0);
-    const amt = Number(data.total_amount || 0);
-    sumEl.textContent = n + '건 · ' + amt.toLocaleString('ko-KR') + '원';
+    document.getElementById('sp-total-count').textContent = Number(data.total_count || 0) + '건';
+    document.getElementById('sp-total-unpaid').textContent = Number(data.total_unpaid || 0) + '건';
+    document.getElementById('sp-total-amount').textContent = won(data.total_amount);
+
     const lectures = data.lectures || [];
-    listEl.innerHTML = lectures.length
-      ? lectures.map((l) =>
-          '<div class="sp-row"><span>' + histEsc(l.title) + '</span><span class="sp-n">' +
-          Number(l.count) + '건 · ' + Number(l.amount).toLocaleString('ko-KR') + '원</span></div>').join('')
-      : '<div class="sp-none">이 달에 결제 입력된 특강이 없어요.</div>';
+    lecEl.innerHTML = lectures.length
+      ? '<table class="spt"><thead><tr><th>특강</th><th>확정</th><th>납부</th><th>미납</th><th>수납액</th></tr></thead><tbody>' +
+        lectures.map((l) =>
+          '<tr><td>' + histEsc(l.title) + '</td><td>' + Number(l.confirmed) + '명</td><td>' + Number(l.paid_count) +
+          '건</td><td' + (Number(l.unpaid_count) > 0 ? ' class="un"' : '') + '>' + Number(l.unpaid_count) + '건</td><td>' +
+          won(l.paid_amount) + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="sp-none">등록된 특강이 없어요.</div>';
+
+    const months = data.months || [];
+    monEl.innerHTML = months.length
+      ? '<table class="spt"><thead><tr><th>월</th><th>건수</th><th>수납액</th></tr></thead><tbody>' +
+        months.map((m) =>
+          '<tr><td>' + m.month.replace('-', '년 ') + '월</td><td>' +
+          Number(m.paid_count) + '건</td><td>' + won(m.paid_amount) + '</td></tr>').join('') +
+        '<tr class="tot"><td>전체 누적</td><td>' + Number(data.total_count || 0) + '건</td><td>' + won(data.total_amount) + '</td></tr></tbody></table>'
+      : '<div class="sp-none">아직 결제 입력된 특강이 없어요.</div>';
   }
+  loadSpecialOverview();
 
   function getFilteredRows() {
     return currentRows.filter((r) => {
