@@ -632,6 +632,14 @@
     if (f.eb != null && f.ebDate && dateStr && dateStr <= f.ebDate) return { amount: f.eb, kind: '얼리버드' };
     return { amount: f.fee, kind: '정가' };
   }
+  // 도시락(선택): 특강에 도시락비가 있을 때만 보여요
+  function lunchHtml(a) {
+    const l = lectures.find((x) => String(x.id) === String(appLectureId));
+    if (!l || l.lunch_fee == null || a.status === 'cancelled') return '';
+    if (!a.lunch) return `<div class="pay">🍱 도시락 안 함</div>`;
+    const paid = a.lunch_paid_at ? `<b>입금 확인</b> ${esc(String(a.lunch_paid_at).slice(5, 10).replace('-', '/'))}` : '입금 전';
+    return `<div class="pay${a.lunch_paid_at ? ' paid' : ''}">🍱 <b>도시락 신청</b> · ${won(l.lunch_fee)} · ${paid}</div>`;
+  }
   function payHtml(a) {
     if (a.status !== 'confirmed') return '';
     const l = lectures.find((x) => String(x.id) === String(appLectureId));
@@ -659,6 +667,7 @@
     else if (a.status === 'cancelled') btns.push(['pending', '복원', '']);
     const phones = [a.student_phone ? `학생 ${fmtPhone(a.student_phone)}` : '', a.parent_phone ? `학부모 ${fmtPhone(a.parent_phone)}` : '학부모 연락처 없음'].filter(Boolean).join(' · ');
     const sentAt = noticeSent.get(a.id);
+    const lunchOn = (() => { const l = lectures.find((x) => String(x.id) === String(appLectureId)); return !!(l && l.lunch_fee != null); })();
     return `<div class="arow">
       <div class="l1">
         ${a.status === 'confirmed' ? `<label class="npick${sentAt ? ' done' : ''}" title="${sentAt ? '이미 보냈어요' : '특강 안내 알림톡 보낼 사람으로 고르기'}">
@@ -672,9 +681,12 @@
       <div class="l2">${esc(phones)}${a.note ? `<br>메모: ${esc(a.note)}` : ''}${a.cancel_reason ? `<br>취소 사유: ${esc(a.cancel_reason)}` : ''}
         <br><span class="t">신청 ${esc(fmtWhen(a.created_at))}</span></div>
       ${payHtml(a)}
+      ${lunchHtml(a)}
       <div class="acts">
         ${a.status === 'confirmed' ? `<button type="button" class="mini" data-aact="fb" data-id="${esc(a.id)}">피드백${fbRows.filter((f) => f.application_id === a.id).length ? ' ' + fbRows.filter((f) => f.application_id === a.id).length : ''}</button>` : ''}
         ${a.status === 'confirmed' ? `<button type="button" class="mini ok" data-aact="pay" data-id="${esc(a.id)}">${a.paid_at ? '결제 수정' : '결제 입력'}</button>` : ''}
+        ${lunchOn && a.status !== 'cancelled' ? `<button type="button" class="mini" data-aact="lunch" data-id="${esc(a.id)}">${a.lunch ? '도시락 해제' : '도시락 신청'}</button>` : ''}
+        ${lunchOn && a.lunch && a.status === 'confirmed' ? `<button type="button" class="mini ok" data-aact="lunchpay" data-id="${esc(a.id)}">${a.lunch_paid_at ? '도시락 입금 취소' : '도시락 입금 확인'}</button>` : ''}
         ${btns.map(([st, lb, cls]) => `<button type="button" class="mini ${cls}" data-aact="status" data-st="${st}" data-id="${esc(a.id)}">${lb}</button>`).join('')}
         <button type="button" class="mini" data-aact="edit" data-id="${esc(a.id)}">정보 수정</button>
         <button type="button" class="mini" data-aact="hist" data-id="${esc(a.id)}">이력</button>
@@ -692,6 +704,7 @@
       <div class="asum">
         <span class="badge ${confirmed.length >= cap ? 'closed' : 'open'}">확정 <b>${confirmed.length}</b> / ${esc(cap)}명</span>
         <span class="badge wait">대기 <b>${waitlist.length}</b> / 3</span>
+        ${l && l.lunch_fee != null ? (() => { const lu = confirmed.filter((x) => x.lunch), lp = lu.filter((x) => x.lunch_paid_at); return `<span class="badge ${lu.length && lp.length === lu.length ? 'paid' : 'open'}">🍱 도시락 <b>${lu.length}</b>명 (확정 기준) · 입금 <b>${lp.length}</b>명</span>`; })() : ''}
         ${confirmed.length ? `<span class="badge ${paidList.length === confirmed.length ? 'paid' : 'unpaid'}">납부 <b>${paidList.length}</b> / ${confirmed.length}명 · ${won(paidSum)}</span>` : ''}
         <button type="button" class="btn primary" id="app-add" style="margin-left:auto"><i class="fa-solid fa-plus"></i> 신청 추가</button>
       </div>
@@ -740,6 +753,20 @@
     if (btn.dataset.aact === 'edit') { openAdd(a); return; }
     if (btn.dataset.aact === 'pay') { openPay(a); return; }
     if (btn.dataset.aact === 'fb') { openFb(a); return; }
+    if (btn.dataset.aact === 'lunch' || btn.dataset.aact === 'lunchpay') {
+      const turnOn = btn.dataset.aact === 'lunch' ? !a.lunch : true;
+      let paidAt = null;
+      if (btn.dataset.aact === 'lunch') {
+        if (a.lunch && !confirm(`${a.student_name}의 도시락 신청을 해제할까요?${a.lunch_paid_at ? '\n(입금 확인 기록도 함께 지워져요)' : ''}`)) return;
+      } else {
+        paidAt = a.lunch_paid_at ? null : seoulToday();
+      }
+      btn.disabled = true;
+      const { error } = await sb.rpc('rpc_admin_set_application_lunch', { p_password: getAdminPassword(), p_id: a.id, p_lunch: btn.dataset.aact === 'lunch' ? turnOn : true, p_paid_at: paidAt });
+      if (error) { alert(noSql58(error)); btn.disabled = false; return; }
+      await reloadApps();
+      return;
+    }
     const st = btn.dataset.st;
     let reason = null;
     if (st === 'cancelled') {
