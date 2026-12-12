@@ -123,6 +123,22 @@
   </div>
 </div>
 
+<!-- 신청 수정 -->
+<div class="overlay" id="ov-appedit" style="z-index:60;">
+  <div class="box">
+    <div class="head"><span>신청 정보 수정</span><button type="button" id="appedit-x">&times;</button></div>
+    <div class="body">
+      <div class="field"><label>학생 이름</label><input type="text" id="ae-student" maxlength="40"></div>
+      <div class="field"><label>학부모 이름</label><input type="text" id="ae-parent" maxlength="40"></div>
+      <div class="field"><label>학부모 연락처</label><input type="text" id="ae-phone" maxlength="20" inputmode="tel"></div>
+      <div class="field"><label>학년</label><input type="text" id="ae-grade" maxlength="10" placeholder="예: 초6"></div>
+      <div class="field"><label>추천인</label><input type="text" id="ae-ref" maxlength="40"></div>
+      <p class="err" id="ae-err"></p>
+      <button type="button" class="btn primary" id="ae-save" style="width:100%;">저장</button>
+    </div>
+  </div>
+</div>
+
 <script src="../assets/js/supabase-client.js?v=20261009b"></script>
 <script>
   requireDirector();
@@ -132,6 +148,8 @@
   let seminars = [];
   let editingId = null;
   let appSeminarId = null;
+  let lastApps = [];
+  let editingAppId = null;
 
   const $ = (id) => document.getElementById(id);
   function esc(v) {
@@ -290,6 +308,7 @@
     const { data, error } = await sb.rpc('rpc_admin_list_seminar_applications', { p_password: getAdminPassword(), p_seminar_id: appSeminarId });
     if (error) { $('apps-body').innerHTML = `<div class="loading">${esc('불러오지 못했어요: ' + error.message)}</div>`; return; }
     const apps = data || [];
+    lastApps = apps;
     const okCount = apps.filter((a) => a.status === 'confirmed').length;
     let html = `<div style="font-size:13px;font-weight:800;">신청 ${okCount}명</div>`;
     ((s && s.sessions) || []).forEach((x) => {
@@ -311,10 +330,36 @@
       <div class="l1"><span class="nm">${esc(who)} 학생</span><span class="badge ${mem ? 'mem' : 'ext'}">${mem ? '재원생' : '외부생'}</span>
         ${isCancelled ? `<span class="s-d" style="color:#6B7280;font-size:11.5px;">${esc(fmtDate(a.session_date))} ${esc(a.start_time)}</span>` : ''}</div>
       <div class="l2">${l2}</div>
-      <div class="acts"><button class="mini ${isCancelled ? '' : 'warn'}" data-aid="${esc(a.id)}" data-to="${isCancelled ? 'confirmed' : 'cancelled'}">${isCancelled ? '복원' : '신청 취소'}</button></div>
+      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;"><button class="mini ${isCancelled ? '' : 'warn'}" data-aid="${esc(a.id)}" data-to="${isCancelled ? 'confirmed' : 'cancelled'}">${isCancelled ? '복원' : '신청 취소'}</button>
+        <button class="mini" data-edit="${esc(a.id)}">수정</button>
+        <button class="mini warn" data-del="${esc(a.id)}">삭제</button></div>
     </div>`;
   }
   $('apps-body').addEventListener('click', async (e) => {
+    const del = e.target.closest('button[data-del]');
+    if (del) {
+      const a = lastApps.find((x) => x.id === del.dataset.del);
+      const who = a ? (a.student_name || a.parent_name || '이 신청') : '이 신청';
+      if (!confirm(`"${who}" 신청을 완전히 삭제할까요?\n삭제하면 되돌릴 수 없어요.`)) return;
+      del.disabled = true;
+      const { error } = await sb.rpc('rpc_admin_delete_seminar_application', { p_password: getAdminPassword(), p_id: del.dataset.del });
+      if (error) { alert('삭제하지 못했어요: ' + error.message); del.disabled = false; return; }
+      await renderApps(); load();
+      return;
+    }
+    const ed = e.target.closest('button[data-edit]');
+    if (ed) {
+      const a = lastApps.find((x) => x.id === ed.dataset.edit); if (!a) return;
+      editingAppId = a.id;
+      $('ae-student').value = a.student_name || '';
+      $('ae-parent').value = a.parent_name || '';
+      $('ae-phone').value = fmtPhone(a.parent_phone);
+      $('ae-grade').value = a.child_grade || '';
+      $('ae-ref').value = a.referrer || '';
+      $('ae-err').textContent = '';
+      $('ov-appedit').style.display = 'flex';
+      return;
+    }
     const btn = e.target.closest('button[data-aid]'); if (!btn) return;
     if (btn.dataset.to === 'cancelled' && !confirm('이 신청을 취소 처리할까요?')) return;
     btn.disabled = true;
@@ -322,6 +367,21 @@
       p_password: getAdminPassword(), p_id: btn.dataset.aid, p_status: btn.dataset.to,
     });
     if (error) { alert('처리하지 못했어요: ' + error.message); btn.disabled = false; return; }
+    await renderApps(); load();
+  });
+  $('appedit-x').addEventListener('click', () => { $('ov-appedit').style.display = 'none'; });
+  $('ae-save').addEventListener('click', async () => {
+    const err = $('ae-err'); err.textContent = '';
+    if (!$('ae-student').value.trim() && !$('ae-parent').value.trim()) { err.textContent = '학생 이름이나 학부모 이름 중 하나는 입력해 주세요.'; return; }
+    const btn = $('ae-save'); btn.disabled = true;
+    const { error } = await sb.rpc('rpc_admin_update_seminar_application', {
+      p_password: getAdminPassword(), p_id: editingAppId,
+      p_student_name: $('ae-student').value, p_parent_name: $('ae-parent').value,
+      p_parent_phone: $('ae-phone').value, p_child_grade: $('ae-grade').value, p_referrer: $('ae-ref').value,
+    });
+    btn.disabled = false;
+    if (error) { err.textContent = '저장하지 못했어요: ' + error.message; return; }
+    $('ov-appedit').style.display = 'none';
     await renderApps(); load();
   });
   $('apps-x').addEventListener('click', () => { $('ov-apps').style.display = 'none'; });
