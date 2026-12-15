@@ -26,7 +26,7 @@
   .badge.open { background:#DCFCE7; color:#15803D; }
   .badge.waitlist { background:#FEF3C7; color:#B45309; }
   .badge.soon { background:#E0F2FE; color:#0369A1; }
-  .badge.closed, .badge.full { background:#FEE2E2; color:var(--red); }
+  .badge.closed, .badge.full, .badge.urgent { background:#FEE2E2; color:var(--red); }
   .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
   .chip { font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:#EEF2FF; color:#364293; }
   .info { margin-top:10px; font-size:13.5px; line-height:1.8; color:#374151; }
@@ -179,13 +179,14 @@ async function loadLectures() {
     const [bt, bc] = STATE_BADGE[l.state] || ['', ''];
     const left = Math.max(0, l.capacity - l.confirmed_count);
     let seats = '';
-    if (l.state === 'open') seats = `<div><b>남은 자리</b>${left}자리 (정원 ${l.capacity}명)</div>`;
-    else if (l.state === 'waitlist') seats = `<div><b>정원</b>마감 — 대기로 접수돼요</div>`;
+    // 남은 자리 숫자는 보여주지 않고, 3자리 이하일 때만 '마감임박' 배지를 붙여요
+    const urgent = l.state === 'open' && left <= 3 ? '<span class="badge urgent">마감임박</span>' : '';
+    if (l.state === 'waitlist') seats = `<div><b>정원</b>마감 — 대기로 접수돼요</div>`;
     let action = '';
     if (l.state === 'open' || l.state === 'waitlist') action = `<button class="btn primary block" data-id="${esc(l.id)}">${l.state === 'waitlist' ? '대기 신청하기' : '신청하기'}</button>`;
     else if (l.state === 'soon') action = `<div class="note" style="margin-top:10px">${l.outsider_open_date ? `외부생 신청은 ${fmtDate(l.outsider_open_date)}부터 가능해요.` : '외부생 신청 시작일은 추후 안내드려요.'}</div>`;
     return `<div class="card">
-      <div class="top"><span class="title">${esc(l.title)}</span><span class="badge ${bc}">${esc(bt)}</span></div>
+      <div class="top"><span class="title">${esc(l.title)}</span><span style="display:flex; gap:6px; flex-shrink:0;"><span class="badge ${bc}">${esc(bt)}</span>${urgent}</span></div>
       ${(l.target_grades || []).length ? `<div class="chips">${l.target_grades.map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div>` : ''}
       <div class="info">
         ${l.start_date ? `<div><b>기간</b>${esc(fmtRange(l.start_date, l.end_date))}</div>` : ''}

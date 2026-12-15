@@ -1113,7 +1113,8 @@
           let badgeHtml, action;
           if (l.state === 'open') {
             badgeHtml = badge('신청 가능', 'open');
-            rows += row('자리', `남은 자리 ${Math.max(0, l.capacity - l.confirmed_count)}자리 (정원 ${l.capacity}명)`);
+            // 남은 자리 숫자는 숨기고, 3자리 이하면 '마감임박' 배지만 붙여요
+            if (l.capacity - l.confirmed_count <= 3) badgeHtml = `<span class="flex shrink-0 gap-1.5">${badgeHtml}<span class="shrink-0 text-[12px] font-bold rounded-full px-2.5 py-1" style="background:#FEE2E2; color:#B91C1C;">마감임박</span></span>`;
             action = btn('special-apply.html', '특강 신청하기');
           } else if (l.state === 'waitlist') {
             badgeHtml = badge('대기 접수', 'wait');
