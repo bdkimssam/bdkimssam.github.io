@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>학년 일괄 진급 | 관리자</title>
+<title>학년 진급 | 관리자</title>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -37,83 +37,117 @@
   button:disabled { opacity:0.5; cursor:not-allowed; }
   .loading { color: var(--muted); font-size: 13px; }
   .done-msg { background:#E8F5E9; border:1px solid #A5D6A7; color:#2E7D32; border-radius:12px; padding:14px 16px; font-size:13.5px; font-weight:700; }
+  .grade-group { border-top:1px solid var(--gray-200); padding:14px 0; }
+  .grade-group:first-child { border-top:none; padding-top:0; }
+  .grade-head { display:flex; align-items:center; gap:8px; font-weight:800; font-size:15px; cursor:pointer; }
+  .grade-head .cnt { color:var(--muted); font-size:13px; font-weight:700; }
+  .names { display:grid; grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); gap:2px 8px; margin-top:8px; padding-left:4px; }
+  .names label { display:flex; align-items:center; gap:7px; font-size:14px; padding:7px 0; cursor:pointer; }
+  input[type=checkbox] { width:18px; height:18px; accent-color:#000; flex:none; }
+  .done-list { border-top:1px solid var(--gray-200); padding:14px 0; font-size:13px; color:var(--muted); line-height:1.7; }
+  button.confirm-btn { background:#000; } button.confirm-btn:hover { background:#222; }
+  .done-msg { background:var(--gray-50); border-color:var(--gray-200); color:var(--ink); margin-bottom:16px; }
 </style>
 </head>
 <body>
 
 <header>
   <a class="back" href="index.html"><i class="fa-solid fa-arrow-left"></i> 관리자 홈</a>
-  <span class="brand">학년 일괄 진급</span>
+  <span class="brand">학년 진급</span>
 </header>
 
 <main>
-  <h1>전체 학생 학년 올리기</h1>
-  <p class="sub">전체 학생의 학년을 한 단계씩 올립니다. 초6은 중1로, 중3은 고1로, 고3은 "졸업"으로 바뀝니다. <b>되돌릴 수 없으니</b> 먼저 미리보기로 확인한 다음 진행해주세요.</p>
+  <h1>학년 진급</h1>
+  <p class="sub">체크한 학생만 한 학년 올립니다. 퇴원생은 나오지 않고, 강의실은 바뀌지 않습니다.</p>
 
   <div class="warn-box">
-    <i class="fa-solid fa-triangle-exclamation"></i> 이 작업은 되돌릴 수 없습니다. 학기 시작 등 꼭 필요한 시점에만 실행해주세요.
+    진급하면 <b>교육비 구분(초등·중등·고등)도 바로 바뀝니다.</b> 잘못 올린 학생은 학생 목록의 학생 정보 수정에서 학년을 고쳐 주세요.
   </div>
 
-  <div class="panel">
-    <button type="button" class="preview-btn" id="preview-btn">미리보기 불러오기</button>
-    <div id="preview-area" style="margin-top:20px;"></div>
-  </div>
+  <div class="panel" id="list-area"><div class="loading">불러오는 중...</div></div>
 </main>
 
 <script src="../assets/js/supabase-client.js?v=20261009b"></script>
 <script>
   requireDirector();
 
-  document.getElementById('preview-btn').addEventListener('click', loadPreview);
+  const area = document.getElementById('list-area');
+  let students = [];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
-  async function loadPreview() {
-    const area = document.getElementById('preview-area');
+  load();
+
+  async function load(doneMsg) {
     area.innerHTML = '<div class="loading">불러오는 중...</div>';
-
-    const { data, error } = await sb.rpc('rpc_admin_grade_promotion_preview', { p_password: getAdminPassword() });
+    const { data, error } = await sb.rpc('rpc_admin_list_promotion_students', { p_password: getAdminPassword() });
     if (error) {
-      area.innerHTML = '<div class="loading">미리보기를 불러오지 못했습니다: ' + error.message + '</div>';
+      area.innerHTML = '<div class="loading">학생 목록을 불러오지 못했습니다: ' + esc(error.message) + '</div>';
       return;
     }
-    if (!data || data.length === 0) {
-      area.innerHTML = '<div class="loading">진급 대상 학년 데이터가 없습니다.</div>';
-      return;
-    }
-
-    const totalCount = data.reduce((sum, r) => sum + Number(r.student_count), 0);
+    students = data || [];
+    const waiting = students.filter((s) => !s.promoted_at);
+    const done = students.filter((s) => s.promoted_at);
+    const grades = [...new Set(waiting.map((s) => s.grade))].sort(compareGrades);
 
     area.innerHTML = `
-      <table>
-        <tr><th>현재 학년</th><th></th><th>다음 학년</th><th style="text-align:right;">인원</th></tr>
-        ${data.map((r) => `
-          <tr>
-            <td>${r.current_grade}</td>
-            <td class="arrow"><i class="fa-solid fa-arrow-right"></i></td>
-            <td>${r.next_grade}</td>
-            <td class="count">${r.student_count}명</td>
-          </tr>
-        `).join('')}
-      </table>
-      <button type="button" class="confirm-btn" id="confirm-btn">총 ${totalCount}명 진급 확정하기</button>
-    `;
+      ${doneMsg ? `<div class="done-msg">${esc(doneMsg)}</div>` : ''}
+      ${grades.map((g) => {
+        const list = waiting.filter((s) => s.grade === g);
+        return `<section class="grade-group" data-grade="${esc(g)}">
+          <label class="grade-head"><input type="checkbox" class="grade-check"> ${esc(g)} → ${esc(list[0].next_grade)} <span class="cnt">${list.length}명</span></label>
+          <div class="names">${list.map((s) => `
+            <label><input type="checkbox" class="stu-check" value="${esc(s.student_code)}"> ${esc(s.student_name)}</label>`).join('')}
+          </div>
+        </section>`;
+      }).join('') || '<div class="loading">진급할 학생이 없습니다.</div>'}
+      ${done.length ? `<div class="done-list"><b>이미 진급한 학생 ${done.length}명</b><br>${done.map((s) => `${esc(s.student_name)} (${esc(s.promoted_from)} → ${esc(s.grade)})`).join(', ')}</div>` : ''}
+      <button type="button" class="confirm-btn" id="confirm-btn" disabled>학생을 선택해 주세요</button>`;
 
-    document.getElementById('confirm-btn').addEventListener('click', async () => {
-      if (!confirm(`정말로 전체 ${totalCount}명의 학년을 올릴까요? 이 작업은 되돌릴 수 없습니다.`)) return;
-
-      const btn = document.getElementById('confirm-btn');
-      btn.disabled = true;
-      btn.textContent = '처리 중...';
-
-      const { data: updated, error: promoteError } = await sb.rpc('rpc_admin_promote_all_grades', { p_password: getAdminPassword() });
-      if (promoteError) {
-        alert('진급 처리 실패: ' + promoteError.message);
-        btn.disabled = false;
-        btn.textContent = `총 ${totalCount}명 진급 확정하기`;
-        return;
-      }
-
-      area.innerHTML = `<div class="done-msg"><i class="fa-solid fa-circle-check"></i> ${updated}명 진급 처리 완료되었습니다.</div>`;
+    area.querySelectorAll('.grade-group').forEach((sec) => {
+      const head = sec.querySelector('.grade-check');
+      const boxes = [...sec.querySelectorAll('.stu-check')];
+      head.addEventListener('change', () => { boxes.forEach((b) => { b.checked = head.checked; }); refresh(); });
+      boxes.forEach((b) => b.addEventListener('change', () => {
+        const n = boxes.filter((x) => x.checked).length;
+        head.checked = n === boxes.length;
+        head.indeterminate = n > 0 && n < boxes.length;
+        refresh();
+      }));
     });
+    document.getElementById('confirm-btn').addEventListener('click', promote);
+  }
+
+  function selected() {
+    const codes = new Set([...area.querySelectorAll('.stu-check:checked')].map((b) => b.value));
+    return students.filter((s) => codes.has(s.student_code));
+  }
+
+  function refresh() {
+    const n = selected().length;
+    const btn = document.getElementById('confirm-btn');
+    btn.disabled = n === 0;
+    btn.textContent = n ? `선택한 ${n}명 진급하기` : '학생을 선택해 주세요';
+  }
+
+  async function promote() {
+    const list = selected();
+    const summary = [...new Set(list.map((s) => s.grade))].sort(compareGrades).map((g) => {
+      const inGrade = list.filter((s) => s.grade === g);
+      return `${g} → ${inGrade[0].next_grade} ${inGrade.length}명`;
+    }).join('\n');
+    if (!confirm(`${summary}\n\n총 ${list.length}명을 진급할까요? 교육비 구분도 함께 바뀝니다.`)) return;
+
+    const btn = document.getElementById('confirm-btn');
+    btn.disabled = true;
+    btn.textContent = '처리 중...';
+    const expected = Object.fromEntries(list.map((s) => [s.student_code, s.grade]));
+    const { data, error } = await sb.rpc('rpc_admin_promote_students', { p_password: getAdminPassword(), p_expected: expected });
+    if (error) {
+      alert('진급 처리 실패: ' + error.message);
+      refresh();
+      return;
+    }
+    load(`${data}명 진급이 끝났습니다.`);
   }
 </script>
 
