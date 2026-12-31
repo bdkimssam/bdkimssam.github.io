@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학원 홈페이지 만들기 스터디 신청 | 봉덕김쌤수학학원</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --black:#0A0A0A; --ink:#161616; --muted:#6B7280; --gray-50:#F5F6F8; --gray-200:#E4E7EC; --red:#B91C1C; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:'Pretendard','Noto Sans KR',sans-serif; background:var(--gray-50); color:var(--ink); }
+  header { background:var(--black); color:#fff; padding:16px 20px; text-align:center; }
+  header a { color:#fff; text-decoration:none; font-weight:800; font-size:15px; }
+  main { max-width:640px; margin:0 auto; padding:22px 16px 60px; }
+  h1 { font-size:20px; font-weight:900; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--muted); line-height:1.6; margin:0 0 16px; }
+  .card { background:#fff; border:1px solid var(--gray-200); border-radius:14px; padding:16px 18px; margin-bottom:12px; }
+  .title { font-weight:900; font-size:17px; }
+  .topic { font-weight:800; font-size:15px; margin-top:6px; line-height:1.5; }
+  .badge { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:999px; background:#F3F4F6; color:var(--muted); }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:10px; }
+  .chip { font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:#F0F0F0; color:#333; }
+  .content { margin-top:10px; font-size:13.5px; line-height:1.75; color:#374151; white-space:pre-wrap; }
+  .sess { margin-top:12px; border-top:1px solid var(--gray-200); }
+  .s { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--gray-200); }
+  .s .when { font-weight:800; font-size:14px; }
+  .s .left { font-size:12px; color:var(--muted); font-weight:600; margin-top:2px; }
+  .btn { appearance:none; border:1px solid var(--gray-200); background:#fff; border-radius:10px; padding:11px 16px; font:inherit; font-size:14px; font-weight:800; cursor:pointer; color:var(--ink); }
+  .btn.primary { background:var(--black); border-color:var(--black); color:#fff; }
+  .btn.sm { padding:8px 13px; font-size:13px; white-space:nowrap; }
+  .btn.block { width:100%; margin-top:12px; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  label.f { display:block; font-size:13px; font-weight:700; margin-top:13px; }
+  label.f small { color:var(--muted); font-weight:500; }
+  input[type=text], input[type=tel], select { width:100%; margin-top:5px; padding:11px 12px; border:1px solid var(--gray-200); border-radius:10px; font:inherit; font-size:16px; background:#fff; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .consent { margin-top:16px; padding:12px 14px; background:var(--gray-50); border-radius:10px; font-size:12.5px; line-height:1.65; color:#374151; }
+  .consent label { display:flex; gap:8px; align-items:flex-start; margin-top:8px; font-weight:800; font-size:13px; cursor:pointer; }
+  .consent input { margin-top:3px; }
+  .err { margin-top:12px; font-size:13px; color:var(--red); font-weight:700; line-height:1.5; }
+  .note { font-size:12.5px; color:var(--muted); line-height:1.6; }
+  .empty { text-align:center; color:var(--muted); font-size:14px; padding:36px 10px; }
+  .done { text-align:center; padding:28px 10px; }
+  .done .ic { font-size:40px; }
+  .done h2 { font-size:18px; margin:10px 0 6px; }
+  .info { margin-top:12px; font-size:13.5px; line-height:1.6; }
+  .info div { display:flex; gap:10px; padding:2px 0; }
+  .info span { width:62px; flex:none; color:var(--muted); font-weight:700; }
+  .sec { font-size:15px; font-weight:900; margin-top:20px; }
+  .grp { font-size:12.5px; font-weight:800; color:var(--muted); margin:12px 0 2px; }
+  .prep { list-style:none; margin:0; padding:0; }
+  .prep li { padding:9px 0; border-bottom:1px solid var(--gray-200); font-size:14px; font-weight:700; line-height:1.5; }
+  .prep li:last-child { border-bottom:0; }
+  label.f input#f-answer { display:block; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><a href="index.html">봉덕김쌤수학학원</a></header>
+<main>
+  <h1>학원 홈페이지 만들기 스터디 신청</h1>
+  <p class="sub">학원 원장님을 위한 스터디입니다. Claude를 이용해 우리 학원 홈페이지를 직접 만들어 봅니다.</p>
+
+  <div id="list"><div class="empty">불러오는 중...</div></div>
+
+  <div id="form-wrap" hidden>
+    <div class="card">
+      <div class="title" id="f-title"></div>
+      <div class="note" id="f-sub" style="margin-top:6px"></div>
+      <form id="f" autocomplete="off" novalidate>
+        <label class="f">신청자 이름
+          <input type="text" id="f-name" maxlength="30" autocomplete="off"></label>
+        <label class="f">전화번호 <small>(안내를 받을 휴대폰 번호)</small>
+          <input type="tel" id="f-phone" inputmode="numeric" placeholder="010-0000-0000"></label>
+        <label class="f">AI 사용 정도
+          <select id="f-ai"><option value="">선택</option><option>거의 써본 적 없어요</option><option>가끔 질문하는 정도로 써요</option><option>업무에 자주 써요</option><option>AI로 자료나 프로그램을 만들어 봤어요</option></select></label>
+
+        <div class="hp" aria-hidden="true"><label>웹사이트<input type="text" id="f-website" tabindex="-1" autocomplete="off"></label></div>
+
+        <label class="f">확인 문제: <span id="q-a"></span> + <span id="q-b"></span> = ?
+          <input type="text" id="f-answer" inputmode="numeric" maxlength="3" style="max-width:110px"></label>
+
+        <div class="consent">
+          <b>개인정보 수집·이용 안내</b><br>
+          · 항목: 신청자 이름, 전화번호, AI 사용 정도<br>
+          · 목적: 스터디 신청 접수 및 안내 연락, 수업 준비<br>
+          · 보유 기간: 스터디 종료 후 1년 뒤 파기<br>
+          · 동의하지 않을 수 있으나, 동의하지 않으면 신청이 어려워요.
+          <label><input type="checkbox" id="f-consent"> 위 내용에 동의합니다.</label>
+        </div>
+
+        <div class="err" id="f-err" hidden></div>
+        <button class="btn primary block" id="f-submit" type="submit">신청하기</button>
+        <button class="btn block" id="f-cancel" type="button">목록으로</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="done-wrap" hidden>
+    <div class="card done">
+      <div class="ic">✅</div>
+      <h2>신청이 완료되었어요</h2>
+      <p class="note" id="done-msg"></p>
+      <p id="done-pay" style="font-size:14px;font-weight:800;line-height:1.6;background:var(--gray-50);border-radius:10px;padding:12px;user-select:text" hidden></p>
+      <p class="note">준비물을 확인하고 일시에 맞춰 와 주세요.<br>변경이나 취소는 학원으로 문의해 주세요.<br>053-473-8586</p>
+      <button class="btn primary" id="done-back" type="button">목록으로</button>
+    </div>
+  </div>
+</main>
+
+<script src="assets/js/supabase-client.js?v=20261009b"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOW = ['일','월','화','수','목','금','토'];
+const fmtDate = d => { if (!d) return ''; const [y,m,dd] = String(d).slice(0,10).split('-').map(Number); return `${m}/${dd}(${DOW[new Date(y, m-1, dd).getDay()]})`; };
+
+function friendly(error) {
+  const m = (error && error.message) || '';
+  if (error && (error.code === 'PGRST202' || /Could not find the function/i.test(m))) return '아직 신청 기능이 준비 중이에요. 학원으로 문의해 주세요.';
+  return m || '잠시 후 다시 시도해 주세요.';
+}
+function showErr(msg) { const e = $('f-err'); e.textContent = msg || ''; e.hidden = !msg; }
+
+const items = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+const won = n => Number(n).toLocaleString('ko-KR') + '원';
+
+let studies = [], curStudy = null, curSession = null, chal = null;
+
+function infoHtml(s) {
+  const r = [];
+  if (s.duration_text) r.push(['진행 시간', s.duration_text]);
+  if (s.place) r.push(['장소', s.place]);
+  if (s.fee != null) r.push(['회비', (s.fee === 0 ? '무료' : won(s.fee)) + (s.fee_note ? ` (${s.fee_note})` : '')]);
+  if (s.pay_account) r.push(['입금 계좌', s.pay_account]);
+  return r.length ? `<div class="info">${r.map(x => `<div><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}</div>` : '';
+}
+function prepHtml(s) {
+  const g = (t, a) => a.length ? `<div class="grp">${t}</div><ul class="prep">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const h = g('가져오실 것', items(s.prep_bring)) + g('홈페이지에 넣을 학원 자료', items(s.prep_material));
+  return h ? `<div class="sec">스터디 준비물</div>${h}` : '';
+}
+
+async function loadStudies() {
+  const { data, error } = await sb.rpc('rpc_public_list_studies');
+  if (error) { $('list').innerHTML = `<div class="empty">${esc(friendly(error))}</div>`; return; }
+  studies = data || [];
+  if (!studies.length) { $('list').innerHTML = '<div class="empty">지금 신청할 수 있는 스터디가 없어요.</div>'; return; }
+  $('list').innerHTML = studies.map(s => {
+    const sess = (s.sessions || []).map(x => {
+      let left = '', btn;
+      if (x.capacity != null) left = x.state === 'full' ? '정원 마감' : `정원 ${x.capacity}명 · 남은 자리 ${Math.max(0, x.capacity - x.confirmed)}자리`;
+      if (s.is_closed) btn = '<span class="badge">신청 마감</span>';
+      else if (x.state === 'full') btn = '<span class="badge">마감</span>';
+      else btn = `<button class="btn primary sm" data-s="${esc(s.id)}" data-x="${esc(x.id)}">신청하기</button>`;
+      return `<div class="s"><div><div class="when">${esc(fmtDate(x.session_date))} ${esc(x.start_time)}</div><div class="left">${esc(left)}</div></div>${btn}</div>`;
+    }).join('');
+    return `<div class="card"><div class="title">${esc(s.title)}</div>
+      ${s.content ? `<div class="content">${esc(s.content)}</div>` : ''}
+      ${infoHtml(s)}<div class="sess">${sess}</div>${prepHtml(s)}</div>`;
+  }).join('');
+  $('list').querySelectorAll('button[data-x]').forEach(b => b.onclick = () => openForm(b.dataset.s, b.dataset.x));
+}
+
+async function newChallenge() {
+  $('q-a').textContent = '…'; $('q-b').textContent = '…'; $('f-answer').value = '';
+  const { data, error } = await sb.rpc('rpc_public_challenge');
+  if (error || !data || !data.length) { chal = null; showErr(friendly(error) || '확인 문제를 불러오지 못했어요.'); return; }
+  chal = data[0]; $('q-a').textContent = chal.a; $('q-b').textContent = chal.b;
+}
+
+function openForm(sid, xid) {
+  curStudy = studies.find(s => s.id === sid);
+  curSession = curStudy && curStudy.sessions.find(x => x.id === xid);
+  if (!curSession) return;
+  $('f').reset(); showErr('');
+  $('f-title').textContent = curStudy.title;
+  $('f-sub').textContent = `${fmtDate(curSession.session_date)} ${curSession.start_time}`;
+  $('list').hidden = true; $('done-wrap').hidden = true; $('form-wrap').hidden = false;
+  window.scrollTo(0, 0); newChallenge();
+}
+$('f-cancel').onclick = () => { $('form-wrap').hidden = true; $('list').hidden = false; };
+$('done-back').onclick = () => { $('done-wrap').hidden = true; $('list').hidden = false; loadStudies(); };
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); showErr('');
+  const name = $('f-name').value.trim(), phone = $('f-phone').value.trim(), ai = $('f-ai').value;
+  if (!name) return showErr('신청자 이름을 입력해 주세요.');
+  if (!phone) return showErr('전화번호를 입력해 주세요.');
+  if (!ai) return showErr('AI 사용 정도를 선택해 주세요.');
+  if (!chal) { await newChallenge(); return showErr('확인 문제를 새로 불러왔어요. 다시 풀어 주세요.'); }
+  const ans = parseInt($('f-answer').value, 10);
+  if (isNaN(ans)) return showErr('확인 문제의 답을 입력해 주세요.');
+  if (!$('f-consent').checked) return showErr('개인정보 수집·이용에 동의해 주세요.');
+
+  $('f-submit').disabled = true; $('f-submit').textContent = '접수 중...';
+  const { error } = await sb.rpc('rpc_public_apply_study', {
+    p_session_id: curSession.id, p_name: name, p_phone: phone, p_ai_level: ai, p_consent: true, p_website: $('f-website').value,
+    p_a: chal.a, p_b: chal.b, p_expires: chal.expires, p_sig: chal.sig, p_answer: ans
+  });
+  $('f-submit').disabled = false; $('f-submit').textContent = '신청하기';
+  if (error) { showErr(friendly(error)); newChallenge(); return; }
+  $('form-wrap').hidden = true; $('done-wrap').hidden = false;
+  $('done-msg').textContent = `${name} 원장님 · ${curStudy.title} · ${fmtDate(curSession.session_date)} ${curSession.start_time}`;
+  $('done-pay').hidden = !curStudy.pay_account;
+  $('done-pay').textContent = curStudy.pay_account ? `회비${curStudy.fee ? ' ' + won(curStudy.fee) : ''} 입금 계좌: ${curStudy.pay_account}` : '';
+  window.scrollTo(0, 0);
+});
+
+loadStudies();
+</script>
+</body>
+</html>
