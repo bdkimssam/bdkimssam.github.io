@@ -70,8 +70,8 @@
       <div class="title" id="f-title"></div>
       <div class="note" id="f-sub" style="margin-top:6px"></div>
       <form id="f" autocomplete="off" novalidate>
-        <label class="f">신청자 이름
-          <input type="text" id="f-name" maxlength="30" autocomplete="off"></label>
+        <label class="f">성함(닉네임) <small>불곰쌤 톡방 닉네임을 함께 적어 주세요</small>
+          <input type="text" id="f-name" maxlength="30" placeholder="예: 홍길동(닉네임)" autocomplete="off"></label>
         <label class="f">전화번호 <small>(안내를 받을 휴대폰 번호)</small>
           <input type="tel" id="f-phone" inputmode="numeric" placeholder="010-0000-0000"></label>
         <label class="f">AI 사용 정도
@@ -84,7 +84,7 @@
 
         <div class="consent">
           <b>개인정보 수집·이용 안내</b><br>
-          · 항목: 신청자 이름, 전화번호, AI 사용 정도<br>
+          · 항목: 성함(닉네임), 전화번호, AI 사용 정도<br>
           · 목적: 스터디 신청 접수 및 안내 연락, 수업 준비<br>
           · 보유 기간: 스터디 종료 후 1년 뒤 파기<br>
           · 동의하지 않을 수 있으나, 동의하지 않으면 신청이 어려워요.
@@ -187,7 +187,7 @@ $('done-back').onclick = () => { $('done-wrap').hidden = true; $('list').hidden 
 $('f').addEventListener('submit', async e => {
   e.preventDefault(); showErr('');
   const name = $('f-name').value.trim(), phone = $('f-phone').value.trim(), ai = $('f-ai').value;
-  if (!name) return showErr('신청자 이름을 입력해 주세요.');
+  if (!name) return showErr('성함(닉네임)을 입력해 주세요.');
   if (!phone) return showErr('전화번호를 입력해 주세요.');
   if (!ai) return showErr('AI 사용 정도를 선택해 주세요.');
   if (!chal) { await newChallenge(); return showErr('확인 문제를 새로 불러왔어요. 다시 풀어 주세요.'); }
